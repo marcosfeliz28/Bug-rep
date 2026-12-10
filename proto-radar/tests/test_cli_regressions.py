@@ -23,6 +23,10 @@ class CommandLineTests(unittest.TestCase):
                 return 0
             def now_ms(self):
                 return now
+            def clock(self):
+                return now / 1000
+            def close(self):
+                pass
             def get(self, path, **kwargs):
                 if path == '/fapi/v1/exchangeInfo':
                     return {'symbols': [dict(symbol='TESTUSDT', contractType='PERPETUAL', quoteAsset='USDT',

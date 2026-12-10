@@ -1,0 +1,52 @@
+{
+  "release": "3.2.0",
+  "verified_utc": "2026-12-10T22:05:36.413796+00:00",
+  "verified_dominican_time": "2026-12-10T18:05:36.414094-04:00",
+  "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+  "platform": "Linux",
+  "test_command": "python3 -m unittest discover -s tests -v",
+  "test_total": 193,
+  "test_passed": 186,
+  "test_skipped": 7,
+  "test_failures": 0,
+  "test_errors": 0,
+  "test_duration_seconds": 8.271,
+  "skipped_reason": "No functional Chromium; seven browser-rendering/integration cases not executed.",
+  "additional_checks": [
+    "compileall protoradar tests",
+    "node --check web/app.js",
+    "python3 -m protoradar --check with isolated SQLite",
+    "python3 -m protoradar --version"
+  ],
+  "source_hashes": {
+    "protoradar/__init__.py": "29d52b8bd21e6fe1f327ed4f734b3c4198cd63773c7e6f01c0a05df3da98ae4e",
+    "protoradar/__main__.py": "eb03b48c0acab8fc4dc28de6c4e5de9620a06d0dea9359c291db6f00b1ca3b82",
+    "protoradar/analysis.py": "0f96cce29f818d35130fed3c8806a32c43c39469f875990f106da8b363612485",
+    "protoradar/backtest.py": "f1e5336f602011336a4cc23929746cafff57c8a4a0c3abe31bc606ac553a1d6c",
+    "protoradar/binance.py": "ed50503126bc67f1cfca9dd30edf416b0e677b6f33bd88c8422cbe48e14b2b74",
+    "protoradar/config.py": "ee0397e0bec1405d93aec7f994db72a7cf3e75295c2b5f2eb2ad5206c30c4c52",
+    "protoradar/indicators.py": "785213e5b9832157d833040ccac0812cec3f55f89ca149df3ff252e52cf52e47",
+    "protoradar/notify.py": "0c870d089b7b74efd53b84c7db2ccf48de51076b6c30412ea286fd118a594699",
+    "protoradar/scanner.py": "4f00836a6a3890b72b5986385ab1469c47f60bb5adee55684bfbe527b2bd0c80",
+    "protoradar/server.py": "cf5411c2e755b06f3316720d5c570ef5ec2857f26a5ce0abd4cab5d68bbfda7e",
+    "protoradar/storage.py": "156da02fb0f022934fd14a2d623279998a7b74f27be5f4c84e79f0ddbe626edb",
+    "protoradar/tracker.py": "c4d0387f0e7a1567ffbb2576a66c5ad836c826ccf0634b2ee6421429193f3396"
+  },
+  "live_scan_evidence": "live-scan-v32.json",
+  "live_transport_evidence": "transport-live-v32.json",
+  "constructed_tracker_evidence": "live-tracker-v32.json",
+  "synthetic_comparisons": [
+    "tracker-before-after-v32.json",
+    "scanner-v32-reproductions.json"
+  ],
+  "not_verified": [
+    "Windows/macOS launcher execution",
+    "Real Telegram delivery",
+    "Chromium visual rendering",
+    "Continuous uptime",
+    "Strategy profitability or financial edge"
+  ],
+  "data_only": true,
+  "orders_sent": 0,
+  "telegram_messages_sent": 0
+}

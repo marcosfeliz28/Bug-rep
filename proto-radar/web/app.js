@@ -21,6 +21,8 @@ let historyRows = [], historyDone = false, stats = null, outcomes = [];
 let known = null; // confirmaciones ya vistas, para avisar solo de las nuevas
 const openDetails = new Set();
 let audio = null;
+let marketClock = null;
+const copyRows = new WeakMap();
 
 // --- utilidades --------------------------------------------------------------
 const num = x => x === null || x === undefined || !Number.isFinite(Number(x)) ? null : Number(x);
@@ -28,16 +30,30 @@ const fmt = x => num(x) === null ? 'N/D' : Number(x).toLocaleString('en-US', { m
 const pct = (x, d = 2) => num(x) === null ? 'N/D' : Number(x).toFixed(d) + '%';
 const usd = x => num(x) === null ? 'N/D' : Number(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const big = x => num(x) === null ? 'N/D' : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(x);
+const ratio = x => num(x) === null ? 'N/D' : Number(x).toFixed(2);
+// El navegador puede tener otro reloj que el proceso del radar. Cada respuesta
+// de estado (también 304) renueva esta referencia; performance.now no depende
+// de ajustes manuales del reloj del usuario.
+function syncMarketClock(value) {
+  const epoch = num(value);
+  if (epoch !== null && epoch > 0) marketClock = { epoch, mono: performance.now() };
+}
+function marketNow() {
+  return marketClock ? marketClock.epoch + performance.now() - marketClock.mono
+    : Date.now() + (num(state.clock_offset_ms) || 0);
+}
+function backendNow() { return marketNow() - (num(state.clock_offset_ms) || 0); }
+function apiPaused() { return Boolean(state.api_paused) || (state.pause_until || 0) * 1000 > backendNow(); }
 function ago(ms) {
   if (!ms) return 'N/D';
-  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  const s = Math.max(0, Math.round((marketNow() - ms) / 1000));
   if (s < 90) return `hace ${s} s`;
   if (s < 5400) return `hace ${Math.round(s / 60)} min`;
   if (s < 172800) return `hace ${Math.round(s / 3600)} h`;
   return `hace ${Math.round(s / 86400)} d`;
 }
 function until(ms) {
-  const s = Math.round((ms - Date.now()) / 1000);
+  const s = Math.round((ms - backendNow()) / 1000);
   if (s <= 0) return 'ahora';
   if (s < 120) return `${s} s`;
   if (s < 7200) return `${Math.round(s / 60)} min`;
@@ -97,9 +113,9 @@ function calc(x) {
 }
 
 function usable(x) {
-  const age = x.observed ? Date.now() - x.observed : Infinity;
-  return online && !state.partial && !(state.pause_until * 1000 > Date.now())
-    && state.status === 'Conectado' && age >= -10000
+  const age = x.observed ? marketNow() - x.observed : Infinity;
+  return online && !apiPaused() && x.data_complete === true && x.actionable === true
+    && ['Conectado', 'Parcial'].includes(state.status) && age >= -10000
     && age <= Math.max(180000, 3 * (state.interval || 60) * 1000);
 }
 
@@ -148,8 +164,8 @@ function card(x) {
   if (tags.children.length) a.append(tags);
 
   if ((x.targets || []).length) {
-    a.append(el('p', { class: 'levels', text: 'Objetivos hipotéticos: ' + x.targets.map((t, i) => `TP${i + 1} ${fmt(t)}${x.net_rr && num(x.net_rr[i]) !== null ? ` (beneficio/riesgo neto ${fmt(x.net_rr[i])})` : ''}`).join(' · ') }));
-    if (x.rr_target) a.append(el('p', { class: 'sub', text: `Filtro de beneficio/riesgo: TP${x.rr_target} ≥ ${fmt(x.min_net_rr)}. Ratio estimado: ${fmt(x.selected_net_rr)}. No es una probabilidad de alcanzarlo.` }));
+    a.append(el('p', { class: 'levels', text: 'Objetivos hipotéticos: ' + x.targets.map((t, i) => `TP${i + 1} ${fmt(t)}${x.net_rr && num(x.net_rr[i]) !== null ? ` (beneficio/riesgo neto ${ratio(x.net_rr[i])})` : ''}`).join(' · ') }));
+    if (x.rr_target) a.append(el('p', { class: 'sub', text: `Filtro de beneficio/riesgo: TP${x.rr_target} ≥ ${ratio(x.min_net_rr)}. Ratio estimado: ${ratio(x.selected_net_rr)}. No es una probabilidad de alcanzarlo.` }));
     const c = calc(x);
     if (c) a.append(c);
   }
@@ -163,7 +179,8 @@ function card(x) {
     a.append(d);
   }
   if (x.status !== 'BLOQUEADA' && (x.targets || []).length) {
-    const b = el('button', { type: 'button', class: 'copy-setup', 'data-observed': x.observed || 0, disabled: settings.view !== 'radar' || !usable(x), text: 'Copiar setup hipotético', title: 'Disponible solo con un barrido completo y reciente' });
+    const b = el('button', { type: 'button', class: 'copy-setup', 'data-observed': x.observed || 0, disabled: settings.view !== 'radar' || !usable(x), text: 'Copiar setup hipotético', title: 'Disponible con los datos completos y recientes de este símbolo, sin pausa API' });
+    copyRows.set(b, x);
     b.addEventListener('click', async () => {
       if (settings.view !== 'radar' || !usable(x)) return;
       const text = `${x.symbol} SHORT experimental | Entrada ${fmt(x.live)} | SL ${fmt(x.stop)} (${pct(x.riskpct)}) | TP ${x.targets.map(fmt).join(' / ')} | Score ${x.score}/100 | No es recomendación`;
@@ -192,7 +209,12 @@ function visibleRows() {
 }
 
 function quality(value) {
-  return ({ complete: 'Completa', entry_partial: 'Entrada dentro de una vela', gap: 'Hueco de datos', invalid: 'Datos inválidos', legacy_unverified: 'Registro anterior sin trazabilidad' })[value] || value || 'Sin verificar';
+  return ({ complete: 'Completa', pending_initial: 'Esperando operaciones del tramo inicial', pending_candles: 'Esperando velas pendientes', entry_partial: 'Entrada anterior sin cubrir', gap: 'Hueco de datos', invalid: 'Datos inválidos', legacy_unverified: 'Registro anterior sin trazabilidad' })[value] || value || 'Sin verificar';
+}
+function excursion(outcome, key) {
+  if (!outcome.metric_valid || outcome.coverage_pending || num(outcome[key]) === null
+      || (num(outcome.coverage_through_ms) !== null && outcome.coverage_through_ms < outcome.opened)) return 'N/D';
+  return Number(outcome[key]).toFixed(2) + 'R';
 }
 
 function renderTracking() {
@@ -203,15 +225,16 @@ function renderTracking() {
   for (const [k, v] of [['Cerrados observados', s.closed ?? 0], ['Abiertos', s.open ?? 0], ['Datos completos', s.metric_eligible ?? 0], ['Excluidos de métricas', s.metric_excluded ?? 0], ['Tocó TP1', s.tp1_rate == null ? 'N/D' : s.tp1_rate + '%'],
     ['Stop directo', s.stop_first_rate == null ? 'N/D' : s.stop_first_rate + '%'], ['MFE medio', s.avg_mfe_r == null ? 'N/D' : s.avg_mfe_r + 'R'], ['MAE medio', s.avg_mae_r == null ? 'N/D' : s.avg_mae_r + 'R']])
     grid.append(el('div', { class: 'stat' }, el('b', { text: String(v) }), el('span', { text: k })));
-  box.append(grid, el('p', { class: 'sub', text: 'Seguimiento con velas de 5m. Las métricas excluyen huecos, datos heredados sin evidencia y la primera vela si empezó antes de la señal. Una vela que toca stop y objetivo se marca ambigua y se calcula con stop primero. Las señales pueden solaparse; no es rentabilidad de una cartera.' }));
+  box.append(grid, el('p', { class: 'sub', text: 'Seguimiento con operaciones agregadas para cubrir el tramo inicial y velas cerradas de 5m después. Si faltan datos, espera su recuperación. Las métricas excluyen registros sin cobertura verificable. Una vela posterior que toca stop y objetivo se marca ambigua y se calcula con stop primero. Se admite un seguimiento abierto por símbolo; distintos símbolos pueden estar correlacionados. No es rentabilidad de una cartera ni ejecución real.' }));
   if (s.closed_total > s.closed) box.append(el('p', { class: 'sub', text: `Muestra: últimos ${s.closed} de ${s.closed_total} cierres. La tabla muestra hasta 200 seguimientos.` }));
   if (s.metric_excluded) box.append(el('p', { class: 'warn', text: 'Cobertura insuficiente: ' + Object.entries(s.excluded_quality || {}).map(([k, v]) => `${quality(k)}: ${v}`).join(' · ') }));
+  if (s.overlap_excluded) box.append(el('p', { class: 'sub', text: `Solapamientos heredados excluidos de las métricas: ${s.overlap_excluded}. Los registros originales permanecen en el historial.` }));
   if (s.expectancy_r_tp1 != null) box.append(el('p', { class: 'sub', text: `Resultado neto medio simulado con salida completa en TP1/stop/vencimiento: ${fmt(s.expectancy_r_tp1)}R · muestra ${s.net_sample_tp1}. No incluye funding ni liquidación.` }));
   if (!outcomes.length) { box.append(el('article', { class: 'empty', text: 'Aún no hay confirmaciones en seguimiento.' })); return; }
   const t = el('table', {}, el('tr', {}, ...['Símbolo', 'Abierto', 'Entrada', 'Stop', 'Resultado', 'MFE', 'MAE', 'Cobertura', 'Score'].map((h, i) => el('th', { class: i > 1 && i !== 4 ? 'n' : '', scope: 'col', text: h }))));
   for (const o of outcomes) t.append(el('tr', {}, el('td', { text: o.symbol }), el('td', { title: new Date(o.opened).toLocaleString('es'), text: ago(o.opened) }),
     el('td', { class: 'n', text: fmt(o.entry) }), el('td', { class: 'n', text: fmt(o.stop) }), el('td', { class: o.closed ? (o.tp_hit ? 'up' : 'down') : '', text: o.result || `En curso${o.tp_hit ? ' (TP' + o.tp_hit + ')' : ''}` }),
-    el('td', { class: 'n', text: Number(o.mfe_r).toFixed(2) + 'R' }), el('td', { class: 'n', text: Number(o.mae_r).toFixed(2) + 'R' }), el('td', { text: quality(o.data_quality) + (o.ambiguous ? ' · orden intravela ambiguo' : '') }), el('td', { class: 'n', text: o.score ?? '' })));
+    el('td', { class: 'n', text: excursion(o, 'mfe_r') }), el('td', { class: 'n', text: excursion(o, 'mae_r') }), el('td', { text: quality(o.data_quality) + (o.ambiguous ? ' · orden intravela ambiguo' : '') }), el('td', { class: 'n', text: o.score ?? '' })));
   box.append(el('div', { class: 'scroll' }, t));
 }
 
@@ -237,23 +260,24 @@ function render() {
 function chip(text, cls) { return el('span', { class: 'chip ' + (cls || ''), text }); }
 function renderHealth() {
   const box = $('health'), banner = $('banner');
-  const age = state.updated ? Math.round(Date.now() / 1000 - state.updated) : null;
-  const paused = state.pause_until && state.pause_until * 1000 > Date.now();
-  const stale = !online || paused || state.partial || state.status !== 'Conectado' || age === null || age > Math.max(180, 3 * (state.interval || 60));
+  const age = state.updated ? Math.round(backendNow() / 1000 - state.updated) : null;
+  const paused = apiPaused();
+  const stale = !online || paused || !['Conectado', 'Parcial'].includes(state.status) || age === null || age > Math.max(180, 3 * (state.interval || 60));
   document.body.classList.toggle('stale', stale && settings.view === 'radar');
-  for (const button of document.querySelectorAll('.copy-setup')) button.disabled = settings.view !== 'radar' || !usable({ observed: Number(button.dataset.observed) });
+  for (const button of document.querySelectorAll('.copy-setup')) button.disabled = settings.view !== 'radar' || !usable(copyRows.get(button) || {});
   let message = '';
   if (!online) message = 'Sin conexión con el radar local. ¿Sigue abierto el proceso? Datos no utilizables.';
   else if (paused) message = `API de Binance en pausa (${state.pause_reason || 'límite'}). Se reanuda en ${until(state.pause_until * 1000)}. No reinicie para evadirla.`;
   else if (state.status === 'Sin conexión') message = `Sin conexión con Binance${state.last_error ? ' (' + state.last_error + ')' : ''}. Reintentando…`;
-  else if (state.partial) message = 'Barrido parcial: se conservan los resultados completados; las entradas requieren un barrido completo y reciente.';
   else if (stale && age !== null) message = `Datos antiguos: último barrido hace ${age} s. No los use para decidir.`;
+  else if (state.partial) message = 'Cobertura parcial del mercado: se conservan las filas completas y recientes. Revise el error del símbolo afectado.';
+  if ((state.config_warnings || []).length) message = [message, ...state.config_warnings].filter(Boolean).join(' ');
   if (state.data_mode === 'simulated') message = 'DEMOSTRACIÓN · datos simulados, no cotizaciones actuales. ' + message;
   banner.hidden = !message;
   banner.textContent = message;
   banner.className = 'banner' + (online && paused ? ' info' : '');
   const rows = state.rows || [], confirmed = rows.filter(x => x.status === CONFIRMED).length;
-  document.title = (confirmed ? `(${confirmed}) ` : '') + 'PROTO RADAR 3.1';
+  document.title = (confirmed ? `(${confirmed}) ` : '') + 'PROTO RADAR 3.2';
   const ok = online && (state.status === 'Conectado');
   box.replaceChildren(
     chip(online ? state.status || '…' : 'Desconectado', ok ? 'ok' : online && String(state.status).startsWith('Parcial') ? 'warn' : 'bad'),
@@ -263,6 +287,7 @@ function renderHealth() {
     chip(`Resultados ${rows.length} · confirmaciones ${confirmed}`, confirmed ? 'ok' : ''),
     chip(`BTC 24h ${pct(state.btc)}`, num(state.btc) !== null && state.btc >= 5 ? 'warn' : ''),
     chip(`Peso API ${state.used_weight_1m ?? 'N/D'}${state.weight_estimated ? ' (estimado)' : ''}`),
+    chip(`Cuota datos 5 min ${state.data_requests_5m ?? 'N/D'}/${state.data_limit_5m ?? 'N/D'}`),
     chip(`Errores ${state.errors ?? 0}`, state.errors ? 'warn' : ''),
     chip(`En seguimiento ${state.tracking ?? 0}`));
   if (state.last_error && state.errors) box.lastChild.before(chip('Último error: ' + state.last_error, 'warn'));
@@ -309,14 +334,16 @@ async function poll() {
     inFlight = true;
     try {
       const r = await fetch('/api/state', { headers: etag ? { 'If-None-Match': etag } : {}, cache: 'no-store' });
+      const responseClock = r.headers.get('X-Radar-Market-Time-Ms');
       if (r.status !== 304) {
         if (!r.ok) throw Error(String(r.status));
         state = await r.json();
+        syncMarketClock(responseClock || state.server_now_ms);
         etag = r.headers.get('ETag');
         online = true;
-        if (!state.partial && state.status === 'Conectado' && !(state.pause_until * 1000 > Date.now())) announce((state.rows || []).filter(usable));
+        announce((state.rows || []).filter(usable));
         if (settings.view === 'radar') render();
-      }
+      } else syncMarketClock(responseClock);
       online = true; failures = 0;
     } catch {
       if (online || failures === 0) { online = false; state = Object.assign({}, state, { rows: [] }); etag = null; if (settings.view === 'radar') render(); }

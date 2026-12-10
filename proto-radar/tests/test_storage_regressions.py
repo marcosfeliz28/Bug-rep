@@ -80,7 +80,9 @@ class StorageEvidenceTests(unittest.TestCase):
                               ('GAP', [bar(4, l=80)])]:
             self.store.open_outcome(signal(name))
             o = next(x for x in self.store.outcomes() if x['symbol'] == name)
-            advance(o, candles, NOW + 3600000, track_hours=1)
+            # GAP representa evidencia declarada irrecuperable. Un simple
+            # retraso de descarga ya no cierra ni entra en métricas de cierres.
+            advance(o, candles, NOW + 3600000, track_hours=1, finalize_missing=name == 'GAP')
             self.store.update_outcome(o)
         stats = self.store.stats()
         self.assertEqual((stats['metric_eligible'], stats['metric_excluded']), (1, 1))

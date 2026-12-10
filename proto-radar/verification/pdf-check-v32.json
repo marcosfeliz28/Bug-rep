@@ -1,0 +1,14 @@
+{
+  "pages": 5,
+  "out_of_bounds_chars": 0,
+  "page_char_counts": [
+    2908,
+    3466,
+    3063,
+    3101,
+    2141
+  ],
+  "rendered_pages": 5,
+  "text_check": "verified numeric evidence and quick-start commands",
+  "visual_review": "All five rendered PDF pages inspected; no clipping, missing glyphs, overlap or blank pages observed."
+}

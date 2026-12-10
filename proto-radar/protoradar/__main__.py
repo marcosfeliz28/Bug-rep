@@ -57,6 +57,8 @@ def main(argv=None):
         return 2
     logging.basicConfig(level=cfg.log_level, format='%(asctime)s %(levelname)s %(name)s: %(message)s',
                         datefmt='%H:%M:%S')
+    for warning in cfg.warnings:
+        log.warning('%s', warning)
     store = Store(cfg.db_path)
     problems = self_check(cfg, store)
     if args.check or problems:
@@ -68,6 +70,14 @@ def main(argv=None):
         return 1 if problems else 0
 
     client = BinanceClient(cfg, store)
+    try:
+        return run_client(args, cfg, store, client)
+    finally:
+        client.close()
+
+
+def run_client(args, cfg, store, client):
+    """Comparte un transporte persistente durante toda la ejecución."""
     telegram = Telegram(cfg) if cfg.telegram_enabled else None
     if args.test_telegram:
         ok = bool(telegram) and telegram.send('PROTO RADAR: mensaje de prueba.')

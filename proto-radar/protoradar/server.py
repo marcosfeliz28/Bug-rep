@@ -141,17 +141,33 @@ def make_handler(scanner, store, port):
                 return self.reply(200, *static(path))
             if path == '/api/state':
                 state = scanner.snapshot()
-                return self.reply(200, json.dumps(state).encode(), etag=f'"s{instance_id}-{state["version"]}"')
+                # El reloj viaja en una cabecera renovada también en 304. No
+                # cambia el cuerpo/versionado protegido por el ETag fuerte.
+                market_ms = state.pop('server_now_ms', None)
+                if market_ms is None:
+                    market_ms = time.time() * 1000 + state.get('clock_offset_ms', 0)
+                return self.reply(200, json.dumps(state).encode(), etag=f'"s{instance_id}-{state["version"]}"',
+                                  extra={'X-Radar-Market-Time-Ms': str(int(market_ms))})
             if path == '/health':
                 s = scanner.snapshot()
-                age = None if s['updated'] is None else round(time.time() - s['updated'], 1)
+                clock = getattr(getattr(scanner, 'client', None), 'clock', time.time)
+                now = clock()
+                age = None if s['updated'] is None else round(now - s['updated'], 1)
                 db_ok = store.healthy()
-                active = s['status'] in ('Conectado', 'Parcial') and s.get('pause_until', 0) <= time.time()
+                active = s['status'] in ('Conectado', 'Parcial') and s.get('pause_until', 0) <= now
                 ok = db_ok and active and age is not None and 0 <= age < 3 * s['interval'] + 60
                 body = dict(ok=ok, status=s['status'], age_seconds=age, version=__version__, db=db_ok,
                             used_weight_1m=s.get('used_weight_1m'), pause_until=s.get('pause_until'),
                             api_requests=s.get('api_requests'), api_errors=s.get('api_errors'),
-                            uptime_seconds=round(time.time() - s['started']))
+                            uptime_seconds=round(now - s['started']))
+                for name in ('data_requests_5m', 'data_limit_5m', 'data_window_seconds',
+                             'data_remaining_5m', 'data_reset_at', 'data_quota_persisted', 'data_quota_scope',
+                             'transport_mode', 'transport_connect_attempts', 'transport_connections',
+                             'transport_reused_requests', 'transport_reconnects', 'transport_proxy',
+                             'tracking_requests', 'tracking_deferred', 'tracking_request_budget',
+                             'clock_offset_ms', 'api_paused'):
+                    if name in s:
+                        body[name] = s[name]
                 return self.reply(200 if ok else 503, json.dumps(body).encode())
             if path == '/api/history':
                 rows = store.history(limit=_int(query, 'limit', 100, 1, 500),

@@ -314,15 +314,10 @@ class HTTPRegressions(unittest.TestCase):
 
     def test_ipv6_local_server_when_available(self):
         try:
-            probe = socket.socket(socket.AF_INET6)
-        except OSError:
-            self.skipTest('IPv6 no disponible en este sistema')
-        try:
-            probe.bind(('::1', 0))
+            with socket.socket(socket.AF_INET6) as probe:
+                probe.bind(('::1', 0))
         except OSError:
             self.skipTest('IPv6 loopback no disponible en este sistema')
-        finally:
-            probe.close()
         with local_server('::1') as (server, _, _):
             connection = http.client.HTTPConnection('::1', server.server_port, timeout=2)
             try:

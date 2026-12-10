@@ -308,7 +308,7 @@ class TrackerTests(TempStore):
         self.assertEqual(o['result'], 'TP3')
 
     def test_incremental_and_expiry(self):
-        o = advance(self.outcome(), [self.candle(1, 102, 97)], NOW + 2 * STEP)
+        o = advance(self.outcome(), [self.candle(1, 102, 97)], NOW + 2 * STEP, track_hours=1)
         self.assertIsNone(o['closed'])
         again = advance(dict(o), [self.candle(1, 200, 1)], NOW + 2 * STEP)  # vela ya procesada: se ignora
         self.assertEqual(again, o)
@@ -319,11 +319,13 @@ class TrackerTests(TempStore):
 
     def test_stats(self):
         row = scenario()
-        row['observed'] = row['candle'] + 1  # entrada exactamente al comienzo de una vela
+        # El cierre del fixture de análisis precede la cuadrícula en 1000 ms.
+        # La entrada OHLC de esta prueba sí debe caer en una apertura UTC 5m.
+        row['observed'] = ((row['candle'] + 1 + STEP - 1) // STEP) * STEP
         self.store.open_outcome(row)
         o = self.store.outcomes(only_open=True)[0]
         advance(o, [[row['observed'], row['live'], row['stop'] * 0.99, row['live'] * 0.5,
-                     row['live'] * 0.6, 1, row['candle'] + STEP, 1]], row['candle'] + 3 * STEP)
+                     row['live'] * 0.6, 1, row['observed'] + STEP - 1, 1]], row['observed'] + 3 * STEP)
         self.store.update_outcome(o)
         s = self.store.stats()
         self.assertEqual((s['closed'], s['open'], s['results'], s['tp1_rate']), (1, 0, {'TP3': 1}, 100.0))

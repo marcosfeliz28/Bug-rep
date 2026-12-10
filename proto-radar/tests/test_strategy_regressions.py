@@ -55,7 +55,10 @@ class NetRiskPolicyTests(unittest.TestCase):
         failing = example(Config(min_net_rr=selected + 1e-7))
         self.assertEqual(passing['status'], CONFIRMED)
         self.assertEqual(failing['status'], BLOCKED)
-        self.assertEqual(passing['net_rr'], failing['net_rr'])
+        self.assertEqual(failing['targets'], [])
+        self.assertEqual(failing['net_rr'], [])
+        self.assertAlmostEqual(passing['selected_net_rr'], failing['selected_net_rr'])
+        self.assertEqual(len(passing['net_rr']), 3)
 
     def test_nonfinite_microstructure_blocks(self):
         for field in ('funding', 'oi', 'spread', 'taker'):
@@ -109,14 +112,17 @@ class OutcomeCoverageTests(unittest.TestCase):
         advance(o, [bar(0, h=110, l=80)], NOW + STEP)
         self.assertIsNone(o['closed'])
         self.assertEqual(o['tp_hit'], 0)
-        self.assertEqual(o['data_quality'], 'entry_partial')
+        self.assertEqual(o['data_quality'], 'pending_initial')
+        self.assertTrue(o['coverage_pending'])
         self.assertFalse(o['metric_valid'])
         self.assertIsNone(o['realized_r_tp1'])
 
-    def test_missing_candles_excluded_even_when_later_target_is_hit(self):
+    def test_missing_candles_wait_before_using_a_later_target(self):
         o = advance(setup(), [bar(4, l=80)], NOW + 5 * STEP)
         self.assertFalse(o['metric_valid'])
-        self.assertEqual(o['data_quality'], 'gap')
+        self.assertEqual(o['data_quality'], 'pending_candles')
+        self.assertIsNone(o['closed'])
+        self.assertEqual(o['tp_hit'], 0)
         self.assertIsNone(o['realized_r_tp1'])
         out = summarize([o], 300, Config())
         self.assertEqual(out['excluded_trades'], 1)
@@ -137,7 +143,9 @@ class OutcomeCoverageTests(unittest.TestCase):
 
     def test_expiry_without_coverage_has_no_fabricated_pnl(self):
         o = advance(setup(), [bar(0)], NOW + 25 * 3_600_000)
-        self.assertEqual(o['result'], 'DATOS_INCOMPLETOS')
+        self.assertIsNone(o['result'])
+        self.assertIsNone(o['closed'])
+        self.assertTrue(o['coverage_pending'])
         self.assertIsNone(o['exit_price'])
         self.assertIsNone(o['net_r'])
         self.assertFalse(o['metric_valid'])

@@ -1,0 +1,116 @@
+{
+  "source": "Synthetic local reproduction against unchanged 3.1 and working 3.2; not live Binance",
+  "time_basis": "fixed exchange-grid timestamp in milliseconds",
+  "3.1": {
+    "expired_hour": {
+      "minutes_already_covered": 50,
+      "now_minutes": 61,
+      "result": "DATOS_INCOMPLETOS",
+      "metric_valid": false,
+      "closed": 1800003600000,
+      "realized_r_tp1": null,
+      "requests": []
+    },
+    "ranking": {
+      "hot_count": 2,
+      "rebound_count": null,
+      "rotate_count": 0,
+      "selected": [
+        "UP1",
+        "CRASH"
+      ],
+      "input": {
+        "UP1": {
+          "priceChangePercent": 12,
+          "lastPrice": 112,
+          "lowPrice": 100,
+          "highPrice": 113,
+          "quoteVolume": 2000000.0
+        },
+        "UP2": {
+          "priceChangePercent": 10,
+          "lastPrice": 110,
+          "lowPrice": 100,
+          "highPrice": 112,
+          "quoteVolume": 2000000.0
+        },
+        "CRASH": {
+          "priceChangePercent": -45,
+          "lastPrice": 55,
+          "lowPrice": 54,
+          "highPrice": 110,
+          "quoteVolume": 2000000.0
+        },
+        "BOUNCE": {
+          "priceChangePercent": 1,
+          "lastPrice": 98,
+          "lowPrice": 60,
+          "highPrice": 100,
+          "quoteVolume": 2000000.0
+        }
+      }
+    }
+  },
+  "3.2": {
+    "expired_hour": {
+      "minutes_already_covered": 50,
+      "now_minutes": 61,
+      "result": "EXPIRADA",
+      "metric_valid": true,
+      "closed": 1800003599999,
+      "realized_r_tp1": -0.028000000000000004,
+      "requests": [
+        {
+          "path": "/fapi/v1/klines",
+          "params": {
+            "symbol": "TESTUSDT",
+            "interval": "5m",
+            "startTime": 1800003000000,
+            "endTime": 1800003599999,
+            "limit": 2
+          }
+        }
+      ]
+    },
+    "ranking": {
+      "hot_count": 2,
+      "rebound_count": 1,
+      "rotate_count": 0,
+      "selected": [
+        "UP1",
+        "UP2",
+        "BOUNCE"
+      ],
+      "input": {
+        "UP1": {
+          "priceChangePercent": 12,
+          "lastPrice": 112,
+          "lowPrice": 100,
+          "highPrice": 113,
+          "quoteVolume": 2000000.0
+        },
+        "UP2": {
+          "priceChangePercent": 10,
+          "lastPrice": 110,
+          "lowPrice": 100,
+          "highPrice": 112,
+          "quoteVolume": 2000000.0
+        },
+        "CRASH": {
+          "priceChangePercent": -45,
+          "lastPrice": 55,
+          "lowPrice": 54,
+          "highPrice": 110,
+          "quoteVolume": 2000000.0
+        },
+        "BOUNCE": {
+          "priceChangePercent": 1,
+          "lastPrice": 98,
+          "lowPrice": 60,
+          "highPrice": 100,
+          "quoteVolume": 2000000.0
+        }
+      }
+    }
+  }
+}

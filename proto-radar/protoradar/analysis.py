@@ -179,7 +179,9 @@ def analyze(symbol, klines, ticker, *, funding=None, oi=None, spread=None, taker
         else:
             blocks.append('Objetivo de R:R neto no disponible')
     if blocks:
-        targets = []  # no presentar niveles accionables de una señal bloqueada
+        # El ratio elegido se conserva como evidencia del bloqueo; ni objetivos
+        # ni su lista de ratios se publican como niveles utilizables.
+        targets, net_rr = [], []
 
     if blocks:
         status = BLOCKED

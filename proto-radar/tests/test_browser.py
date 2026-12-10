@@ -1,6 +1,6 @@
 """Pruebas opcionales en Chromium real. Runtime del radar: biblioteca estándar.
 
-Para ejecutar estas cuatro pruebas: Playwright Python y Chromium instalados;
+Para ejecutar estas pruebas: Playwright Python y Chromium instalados;
 si faltan, unittest informa SKIP, no un falso PASS.
 """
 import copy
@@ -69,6 +69,7 @@ class BrowserTests(unittest.TestCase):
         cls.fake.shutdown()
         cls.fake.server_close()
         cls.fake_thread.join()
+        cls.scanner.client.close()
         cls.tmp.cleanup()
 
     def setUp(self):
@@ -137,6 +138,27 @@ class BrowserTests(unittest.TestCase):
         for i in range(buttons.count()):
             self.assertTrue(buttons.nth(i).is_disabled())
         self.assertTrue(self.page.locator('body').evaluate("n => n.classList.contains('stale')"))
+
+    def test_unrelated_symbol_error_preserves_healthy_copy_and_notifications(self):
+        self.scanner._publish(status='Parcial', partial=True, errors=1, last_error='OTROUSDT: error simulado')
+        self.page.evaluate('poll()')
+        self.page.wait_for_function("document.querySelector('#health').textContent.includes('Parcial')")
+        buttons = self.page.locator('.copy-setup')
+        self.assertGreater(buttons.count(), 0)
+        self.assertTrue(any(buttons.nth(i).is_enabled() for i in range(buttons.count())))
+        self.assertFalse(self.page.locator('body').evaluate("n => n.classList.contains('stale')"))
+
+    def test_browser_clock_drift_does_not_disable_fresh_rows(self):
+        self.page.evaluate('window.originalDateNow=Date.now; Date.now=()=>window.originalDateNow()-3600000; poll()')
+        self.page.wait_for_function("document.querySelectorAll('.copy-setup:not(:disabled)').length > 0")
+        self.assertFalse(self.page.locator('body').evaluate("n => n.classList.contains('stale')"))
+
+    def test_unverified_tracking_excursions_are_not_displayed_as_zero(self):
+        self.page.evaluate("""outcomes=[{symbol:'TESTUSDT',opened:1800000000000,entry:100,stop:105,
+            metric_valid:false,coverage_pending:true,data_quality:'pending_initial',mfe_r:0,mae_r:0}];
+            stats={}; settings.view='tracking'; render();""")
+        self.assertIn('Esperando operaciones del tramo inicial', self.page.locator('#stats').inner_text())
+        self.assertNotIn('0.00R', self.page.locator('#stats').inner_text())
 
 
 if __name__ == '__main__':

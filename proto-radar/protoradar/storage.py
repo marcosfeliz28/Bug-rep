@@ -62,6 +62,9 @@ class Store:
                 db.execute('ALTER TABLE outcomes ADD COLUMN payload TEXT')
             db.execute('CREATE INDEX IF NOT EXISTS idx_outcomes_opened ON outcomes(opened DESC)')
             db.execute('CREATE INDEX IF NOT EXISTS idx_outcomes_pending ON outcomes(closed,opened,symbol,candle)')
+            db.execute('CREATE INDEX IF NOT EXISTS idx_outcomes_symbol_open '
+                       'ON outcomes(symbol) WHERE closed IS NULL')
+            db.execute('CREATE INDEX IF NOT EXISTS idx_outcomes_timeline ON outcomes(opened,symbol,candle)')
             db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
 
     # --- metadatos --------------------------------------------------------
@@ -105,13 +108,24 @@ class Store:
 
     # --- seguimiento ------------------------------------------------------
     def open_outcome(self, row):
+        """Abre como máximo un seguimiento por símbolo, también entre procesos.
+
+        El historial de señales se guarda por separado. BEGIN IMMEDIATE hace
+        atómica la comprobación y la inserción sin borrar solapamientos antiguos.
+        Devuelve True únicamente cuando se ha insertado el seguimiento.
+        """
         from .tracker import new_outcome
         o = new_outcome(row)
         with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT 1 FROM outcomes WHERE symbol=? AND closed IS NULL LIMIT 1',
+                          (o['symbol'],)).fetchone():
+                return False
             fields = ','.join(OUTCOME_FIELDS) + ',payload'
             values = [o.get(field) for field in OUTCOME_FIELDS]
-            db.execute(f'INSERT OR IGNORE INTO outcomes({fields}) VALUES({",".join("?" for _ in range(len(values) + 1))})',
-                       (*values, json.dumps(o, allow_nan=False)))
+            cur = db.execute(f'INSERT OR IGNORE INTO outcomes({fields}) VALUES({",".join("?" for _ in range(len(values) + 1))})',
+                             (*values, json.dumps(o, allow_nan=False)))
+            return bool(cur.rowcount)
 
     @staticmethod
     def _outcome(row):
@@ -159,29 +173,53 @@ class Store:
     def stats(self):
         """Separa observaciones descriptivas de rendimientos con trazabilidad.
 
-        Ni datos heredados, huecos ni barras que empiezan antes de la entrada
-        se convierten en éxitos/pérdidas medidos. Las señales pueden solaparse:
-        esto no es el rendimiento de una cartera ejecutable.
+        La primera entrada por símbolo prevalece hasta su cierre, inclusive,
+        aunque carezca de métricas. Las filas heredadas solapadas se conservan
+        pero no aumentan la muestra elegible. Sigue sin ser una cartera real.
         """
         with self.connect() as db:
             counts = db.execute('SELECT COUNT(*),SUM(closed IS NULL) FROM outcomes').fetchone()
-            rows = db.execute('SELECT * FROM outcomes WHERE closed IS NOT NULL ORDER BY opened DESC LIMIT 5000').fetchall()
+            rows = db.execute('SELECT * FROM outcomes WHERE closed IS NOT NULL '
+                              'ORDER BY opened DESC,symbol DESC,candle DESC LIMIT 5000').fetchall()
+            sample_keys = {(r['symbol'], r['candle']) for r in rows}
+            overlaps, occupied_until = set(), {}
+            # Solo cuatro columnas; el índice de opened evita ordenar payloads.
+            # Recorrer también el prefijo retenido evita admitir un solapamiento
+            # por el mero hecho de que su primera entrada salió del límite 5000.
+            for r in db.execute('SELECT symbol,candle,opened,closed FROM outcomes '
+                                'ORDER BY opened,symbol,candle'):
+                key = (r['symbol'], r['candle'])
+                end = occupied_until.get(r['symbol'])
+                if end is not None and r['opened'] <= end:
+                    if key in sample_keys:
+                        overlaps.add(key)
+                    continue
+                occupied_until[r['symbol']] = (float('inf') if r['closed'] is None
+                                                else max(r['closed'], r['opened']))
         closed = [self._outcome(row) for row in rows]
         n = len(closed)
-        valid = [o for o in closed if o.get('metric_valid') is True]
+        valid = [o for o in closed if o.get('metric_valid') is True and not o.get('coverage_pending')
+                 and (o['symbol'], o['candle']) not in overlaps]
         excluded = {}
         for o in closed:
-            if not o.get('metric_valid'):
-                reason = o.get('data_quality') or 'unknown'
+            if (o['symbol'], o['candle']) in overlaps:
+                reason = 'overlap'
+                excluded[reason] = excluded.get(reason, 0) + 1
+            elif not o.get('metric_valid') or o.get('coverage_pending'):
+                reason = (o.get('coverage_status') if o.get('coverage_pending') else o.get('data_quality')) or 'unknown'
                 excluded[reason] = excluded.get(reason, 0) + 1
         out = dict(closed=n, open=int(counts[1] or 0), results={}, tp1_rate=None,
                    stop_first_rate=None, avg_mfe_r=None, avg_mae_r=None,
                    metric_eligible=len(valid), metric_excluded=n - len(valid),
+                   overlap_excluded=len(overlaps),
                    excluded_quality=excluded, ambiguous=sum(bool(o.get('ambiguous')) for o in closed),
                    expectancy_r_tp1=None, net_sample_tp1=0, profit_factor_tp1=None,
                    closed_total=int(counts[0] or 0) - int(counts[1] or 0), sample_limit=5000,
                    policy='Salida completa en TP1 o stop; expiración al cierre documentado',
-                   note='Señales potencialmente solapadas; estadística descriptiva, sin ejecución real.')
+                   overlap_policy='Primera entrada por símbolo hasta su cierre inclusive; evidencia heredada preservada',
+                   note=('Estadística de resultados modelados, sin ejecución real. Solapamientos por símbolo '
+                         'excluidos; pueden persistir correlaciones entre símbolos. Últimos 5000 cierres '
+                         'de la base retenida; las purgas limitan la historia observable.'))
         if n:
             for o in closed:
                 out['results'][o['result']] = out['results'].get(o['result'], 0) + 1

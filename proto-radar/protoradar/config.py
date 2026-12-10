@@ -79,10 +79,12 @@ class Config:
     min_volume: float = 1_000_000.0
     db_path: str = str(ROOT / 'radar.sqlite')
     api_base: str = 'https://fapi.binance.com'
-    hot_count: int = 15            # candidatos por subida y rango 24h en cada ciclo
+    hot_count: int = 15            # plazas reservadas para líderes de subida 24h
+    rebound_count: int = 5         # plazas adicionales por rebote desde mínimo 24h
     rotate_count: int = 10         # símbolos del resto analizados por rotación
     retention_days: int = 30
     weight_limit: int = 1200       # pausa preventiva al alcanzar este peso por minuto
+    data_limit_5m: int = 700        # cuota preventiva independiente /futures/data/*
     request_gap_ms: int = 100      # separación mínima entre peticiones
     retries: int = 2               # reintentos ante fallos transitorios de red o 5xx
     confirm_score: int = 70
@@ -97,7 +99,8 @@ class Config:
     pull_max: float = 12.0
     min_listing_days: int = 7
     track_hours: int = 24          # horas de seguimiento MFE/MAE por señal
-    track_max: int = 10            # seguimientos extra consultados por ciclo
+    track_max: int = 10            # máximo de peticiones extra de seguimiento por ciclo
+    track_trade_pages: int = 20    # límite persistido de páginas aggTrades por entrada
     telegram_token: str = ''
     telegram_chat: str = ''
     log_level: str = 'INFO'
@@ -110,6 +113,15 @@ class Config:
     @property
     def telegram_enabled(self) -> bool:
         return bool(self.telegram_token and self.telegram_chat)
+
+    @property
+    def warnings(self) -> tuple[str, ...]:
+        """Combinaciones válidas que pueden dejar el radar sin confirmaciones."""
+        if self.rr_target == 1 and self.min_net_rr >= 1 and self.cost_pct > 0:
+            return ('RR_TARGET=1 y MIN_NET_RR>=1 con costes positivos pueden bloquear '
+                    'todas las confirmaciones: el TP1 bruto es 1R antes de costes. '
+                    'Revise conscientemente el objetivo o el piso neto.',)
+        return ()
 
     def with_overrides(self, **changes) -> 'Config':
         return replace(self, **{k: v for k, v in changes.items() if v is not None})
@@ -156,9 +168,11 @@ class Config:
             db_path=env.get('RADAR_DB', d.db_path).strip() or d.db_path,
             api_base=api_base,
             hot_count=_number(env, 'HOT_COUNT', d.hot_count, 1, 40, int),
+            rebound_count=_number(env, 'REBOUND_COUNT', d.rebound_count, 0, 40, int),
             rotate_count=_number(env, 'ROTATE_COUNT', d.rotate_count, 0, 40, int),
             retention_days=_number(env, 'RETENTION_DAYS', d.retention_days, 1, 365, int),
             weight_limit=_number(env, 'WEIGHT_LIMIT', d.weight_limit, 100, 2000, int),
+            data_limit_5m=_number(env, 'DATA_LIMIT_5M', d.data_limit_5m, 1, 1000, int),
             request_gap_ms=_number(env, 'REQUEST_GAP_MS', d.request_gap_ms, 0, 5000, int),
             retries=_number(env, 'RETRIES', d.retries, 0, 5, int),
             confirm_score=_number(env, 'CONFIRM_SCORE', d.confirm_score, 40, 100, int),
@@ -174,6 +188,7 @@ class Config:
             min_listing_days=_number(env, 'MIN_LISTING_DAYS', d.min_listing_days, 0, 365, int),
             track_hours=_number(env, 'TRACK_HOURS', d.track_hours, 1, 168, int),
             track_max=_number(env, 'TRACK_MAX', d.track_max, 0, 30, int),
+            track_trade_pages=_number(env, 'TRACK_TRADE_PAGES', d.track_trade_pages, 1, 200, int),
             telegram_token=token,
             telegram_chat=chat,
             log_level=level,
