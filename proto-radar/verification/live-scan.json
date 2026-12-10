@@ -1,0 +1,622 @@
+{
+  "completed": true,
+  "snapshot": {
+    "status": "Conectado",
+    "rows": [
+      {
+        "symbol": "SHELLUSDT",
+        "status": "BLOQUEADA",
+        "score": 45,
+        "grade": "D",
+        "price": 0.03595,
+        "live": 0.03635,
+        "day": 51.894,
+        "m15": 0.0,
+        "h1": 8.577469042585317,
+        "h4": 1.4390519187359008,
+        "rsi": 60.55346669898206,
+        "rvol": 0.6222876318961207,
+        "pull": 2.9372496662216205,
+        "atr_pct": 2.694079985552759,
+        "vwap": 0.03466794829762303,
+        "reasons": [
+          "MACD pierde impulso",
+          "Divergencia bajista RSI",
+          "Mecha superior de rechazo",
+          "Predominio taker vendedor"
+        ],
+        "warnings": [],
+        "blocks": [
+          "Retroceso fuera de rango"
+        ],
+        "breakdown": [
+          [
+            "Base por pump detectado",
+            15
+          ],
+          [
+            "MACD pierde impulso",
+            15
+          ],
+          [
+            "Divergencia bajista RSI",
+            5
+          ],
+          [
+            "Mecha superior de rechazo",
+            5
+          ],
+          [
+            "Predominio taker vendedor",
+            5
+          ]
+        ],
+        "stop": 0.03794,
+        "targets": [],
+        "net_rr": [],
+        "riskpct": 4.374140302613483,
+        "support": 0.03166,
+        "peak": 0.03745,
+        "rr_target": 2,
+        "min_net_rr": 1.0,
+        "selected_net_rr": null,
+        "cost_pct": 0.14,
+        "funding": 0.004252,
+        "next_funding": 1796947200000,
+        "oi": 5.457758810347313,
+        "oi_value": 7746622.70046,
+        "spread": 0.02753683051079753,
+        "taker": 0.9124,
+        "mark": 0.03611351,
+        "tick": 1e-05,
+        "volume": 122973248.51051,
+        "candle": 1796934599999,
+        "series": [
+          0.0358,
+          0.03504,
+          0.03516,
+          0.03537,
+          0.03531,
+          0.03589,
+          0.03531,
+          0.03561,
+          0.03482,
+          0.03478,
+          0.03515,
+          0.03604,
+          0.0358,
+          0.03624,
+          0.03482,
+          0.03416,
+          0.03363,
+          0.03396,
+          0.03364,
+          0.03309,
+          0.03309,
+          0.03385,
+          0.03409,
+          0.03393,
+          0.0342,
+          0.03394,
+          0.03263,
+          0.03226,
+          0.03277,
+          0.03318,
+          0.03311,
+          0.03311,
+          0.03212,
+          0.03226,
+          0.03207,
+          0.03311,
+          0.03521,
+          0.03498,
+          0.0355,
+          0.03592,
+          0.03644,
+          0.03569,
+          0.03588,
+          0.03613,
+          0.03595,
+          0.03595,
+          0.03612,
+          0.03595
+        ],
+        "observed": 1796934798692,
+        "candle_data_asof": 1796934779704
+      },
+      {
+        "symbol": "UMAUSDT",
+        "status": "BLOQUEADA",
+        "score": 45,
+        "grade": "D",
+        "price": 0.2571,
+        "live": 0.2558,
+        "day": 35.661,
+        "m15": 0.6656225528582471,
+        "h1": -2.094440213252091,
+        "h4": 1.7814726840855055,
+        "rsi": 47.72874161823192,
+        "rvol": 0.7641462106339622,
+        "pull": 5.259259259259255,
+        "atr_pct": 1.4501683107650447,
+        "vwap": 0.25988618767013355,
+        "reasons": [
+          "Debajo EMA20",
+          "Retroceso controlado",
+          "Debajo VWAP 4h",
+          "OI no creciente"
+        ],
+        "warnings": [],
+        "blocks": [
+          "Stop fuera de rango 0–6%",
+          "Funding negativo extremo"
+        ],
+        "breakdown": [
+          [
+            "Base por pump detectado",
+            15
+          ],
+          [
+            "Debajo EMA20",
+            10
+          ],
+          [
+            "Retroceso controlado",
+            10
+          ],
+          [
+            "Debajo VWAP 4h",
+            5
+          ],
+          [
+            "OI no creciente",
+            5
+          ]
+        ],
+        "stop": 0.2719,
+        "targets": [],
+        "net_rr": [],
+        "riskpct": 6.29397967161843,
+        "support": 0.2532,
+        "peak": 0.27,
+        "rr_target": 2,
+        "min_net_rr": 1.0,
+        "selected_net_rr": null,
+        "cost_pct": 0.14,
+        "funding": -1.095721,
+        "next_funding": 1796947200000,
+        "oi": -2.6171029239769883,
+        "oi_value": 5335389.904,
+        "spread": 0.03910068426199198,
+        "taker": 1.0828,
+        "mark": 0.2568,
+        "tick": 0.0001,
+        "volume": 297826591.0174,
+        "candle": 1796934599999,
+        "series": [
+          0.253,
+          0.2612,
+          0.2667,
+          0.2671,
+          0.2642,
+          0.2644,
+          0.2666,
+          0.2629,
+          0.2632,
+          0.2606,
+          0.2588,
+          0.2591,
+          0.2545,
+          0.2536,
+          0.2542,
+          0.2526,
+          0.2519,
+          0.2506,
+          0.2536,
+          0.2516,
+          0.2521,
+          0.2539,
+          0.2544,
+          0.2552,
+          0.2554,
+          0.2545,
+          0.2546,
+          0.2616,
+          0.2597,
+          0.2607,
+          0.2612,
+          0.2608,
+          0.2592,
+          0.2604,
+          0.2618,
+          0.2626,
+          0.2588,
+          0.2601,
+          0.2635,
+          0.264,
+          0.2605,
+          0.2601,
+          0.2567,
+          0.2579,
+          0.2554,
+          0.254,
+          0.2561,
+          0.2571
+        ],
+        "observed": 1796934832782,
+        "candle_data_asof": 1796934814378
+      },
+      {
+        "symbol": "POWERUSDT",
+        "status": "VIGILANCIA",
+        "score": 30,
+        "grade": "D",
+        "price": 0.12376,
+        "live": 0.12305,
+        "day": 27.398,
+        "m15": -0.040384460059772476,
+        "h1": 3.869072597566081,
+        "h4": 82.72552783109404,
+        "rsi": 65.30512113157758,
+        "rvol": 0.4865986842485406,
+        "pull": 3.716744913928005,
+        "atr_pct": 3.1200384345018533,
+        "vwap": 0.1064989261244791,
+        "reasons": [
+          "Retroceso controlado",
+          "Divergencia bajista RSI"
+        ],
+        "warnings": [],
+        "blocks": [],
+        "breakdown": [
+          [
+            "Base por pump detectado",
+            15
+          ],
+          [
+            "Retroceso controlado",
+            10
+          ],
+          [
+            "Divergencia bajista RSI",
+            5
+          ]
+        ],
+        "stop": 0.12974,
+        "targets": [
+          0.11637,
+          0.10968,
+          0.10299
+        ],
+        "net_rr": [
+          0.9483,
+          1.9232,
+          2.8981
+        ],
+        "riskpct": 5.4368143031287985,
+        "support": 0.11676,
+        "peak": 0.1278,
+        "rr_target": 2,
+        "min_net_rr": 1.0,
+        "selected_net_rr": 1.9232309425306833,
+        "cost_pct": 0.14,
+        "funding": 0.126772,
+        "next_funding": 1796947200000,
+        "oi": 0.5714334824946654,
+        "oi_value": 14356112.23744,
+        "spread": 0.008150291372924733,
+        "taker": 1.0559333333333332,
+        "mark": 0.12226,
+        "tick": 1e-05,
+        "volume": 188174089.14389,
+        "candle": 1796934599999,
+        "series": [
+          0.0677,
+          0.06813,
+          0.06946,
+          0.06848,
+          0.06783,
+          0.06794,
+          0.06743,
+          0.06727,
+          0.06548,
+          0.08367,
+          0.104,
+          0.11496,
+          0.11061,
+          0.11807,
+          0.11811,
+          0.11392,
+          0.11352,
+          0.1097,
+          0.11212,
+          0.10953,
+          0.10733,
+          0.1124,
+          0.1098,
+          0.11233,
+          0.11192,
+          0.11222,
+          0.11266,
+          0.11374,
+          0.11328,
+          0.11642,
+          0.11505,
+          0.1174,
+          0.11759,
+          0.11791,
+          0.11678,
+          0.11915,
+          0.12036,
+          0.12078,
+          0.12648,
+          0.12365,
+          0.12183,
+          0.12086,
+          0.12219,
+          0.12104,
+          0.12381,
+          0.12297,
+          0.12347,
+          0.12376
+        ],
+        "observed": 1796934814378,
+        "candle_data_asof": 1796934798694
+      }
+    ],
+    "updated": 1796934837.57932,
+    "universe": 522,
+    "scanned": 5,
+    "errors": 0,
+    "version": 1,
+    "app_version": "3.1.0",
+    "interval": 60,
+    "next_scan": null,
+    "selected": 5,
+    "attempted": 5,
+    "partial": false,
+    "data_mode": "live",
+    "last_error": "",
+    "btc": -4.391,
+    "scan_ms": 75893,
+    "tracking": 0,
+    "cost_pct": 0.14,
+    "telegram": false,
+    "started": 1796934761.6858666,
+    "used_weight_1m": 11,
+    "pause_until": 0.0,
+    "weight_estimated": true,
+    "pause_reason": "",
+    "api_requests": 21,
+    "api_errors": 0,
+    "api_latency_ms": 3359,
+    "clock_offset_ms": 2539
+  },
+  "started_utc": "2026-12-10T20:32:41.682291+00:00",
+  "finished_utc": "2026-12-10T20:33:57.579830+00:00",
+  "source": "https://fapi.binance.com",
+  "scope": {
+    "hot_count": 3,
+    "rotate_count": 2,
+    "telegram": false,
+    "trade_orders": false
+  },
+  "calls": [
+    {
+      "path": "/fapi/v1/exchangeInfo",
+      "params": {},
+      "ok": true,
+      "type": "dict",
+      "items": 7,
+      "duration_ms": 3450
+    },
+    {
+      "path": "/fapi/v1/ticker/24hr",
+      "params": {},
+      "ok": true,
+      "type": "list",
+      "items": 826,
+      "duration_ms": 3567
+    },
+    {
+      "path": "/fapi/v1/premiumIndex",
+      "params": {},
+      "ok": true,
+      "type": "list",
+      "items": 968,
+      "duration_ms": 3183
+    },
+    {
+      "path": "/fapi/v1/klines",
+      "params": {
+        "symbol": "SHELLUSDT",
+        "interval": "5m",
+        "limit": 150
+      },
+      "ok": true,
+      "type": "list",
+      "items": 150,
+      "duration_ms": 3089
+    },
+    {
+      "path": "/futures/data/openInterestHist",
+      "params": {
+        "symbol": "SHELLUSDT",
+        "period": "5m",
+        "limit": 13
+      },
+      "ok": true,
+      "type": "list",
+      "items": 13,
+      "duration_ms": 4475
+    },
+    {
+      "path": "/futures/data/takerlongshortRatio",
+      "params": {
+        "symbol": "SHELLUSDT",
+        "period": "5m",
+        "limit": 3
+      },
+      "ok": true,
+      "type": "list",
+      "items": 3,
+      "duration_ms": 4084
+    },
+    {
+      "path": "/fapi/v1/ticker/bookTicker",
+      "params": {
+        "symbol": "SHELLUSDT"
+      },
+      "ok": true,
+      "type": "dict",
+      "items": 7,
+      "duration_ms": 4448
+    },
+    {
+      "path": "/fapi/v2/ticker/price",
+      "params": {
+        "symbol": "SHELLUSDT"
+      },
+      "ok": true,
+      "type": "dict",
+      "items": 3,
+      "duration_ms": 2892
+    },
+    {
+      "path": "/fapi/v1/klines",
+      "params": {
+        "symbol": "POWERUSDT",
+        "interval": "5m",
+        "limit": 150
+      },
+      "ok": true,
+      "type": "list",
+      "items": 150,
+      "duration_ms": 2899
+    },
+    {
+      "path": "/futures/data/openInterestHist",
+      "params": {
+        "symbol": "POWERUSDT",
+        "period": "5m",
+        "limit": 13
+      },
+      "ok": true,
+      "type": "list",
+      "items": 13,
+      "duration_ms": 2831
+    },
+    {
+      "path": "/futures/data/takerlongshortRatio",
+      "params": {
+        "symbol": "POWERUSDT",
+        "period": "5m",
+        "limit": 3
+      },
+      "ok": true,
+      "type": "list",
+      "items": 3,
+      "duration_ms": 2871
+    },
+    {
+      "path": "/fapi/v1/ticker/bookTicker",
+      "params": {
+        "symbol": "POWERUSDT"
+      },
+      "ok": true,
+      "type": "dict",
+      "items": 7,
+      "duration_ms": 3173
+    },
+    {
+      "path": "/fapi/v2/ticker/price",
+      "params": {
+        "symbol": "POWERUSDT"
+      },
+      "ok": true,
+      "type": "dict",
+      "items": 3,
+      "duration_ms": 3909
+    },
+    {
+      "path": "/fapi/v1/klines",
+      "params": {
+        "symbol": "UMAUSDT",
+        "interval": "5m",
+        "limit": 150
+      },
+      "ok": true,
+      "type": "list",
+      "items": 150,
+      "duration_ms": 3821
+    },
+    {
+      "path": "/futures/data/openInterestHist",
+      "params": {
+        "symbol": "UMAUSDT",
+        "period": "5m",
+        "limit": 13
+      },
+      "ok": true,
+      "type": "list",
+      "items": 13,
+      "duration_ms": 3812
+    },
+    {
+      "path": "/futures/data/takerlongshortRatio",
+      "params": {
+        "symbol": "UMAUSDT",
+        "period": "5m",
+        "limit": 3
+      },
+      "ok": true,
+      "type": "list",
+      "items": 3,
+      "duration_ms": 3959
+    },
+    {
+      "path": "/fapi/v1/ticker/bookTicker",
+      "params": {
+        "symbol": "UMAUSDT"
+      },
+      "ok": true,
+      "type": "dict",
+      "items": 7,
+      "duration_ms": 3441
+    },
+    {
+      "path": "/fapi/v2/ticker/price",
+      "params": {
+        "symbol": "UMAUSDT"
+      },
+      "ok": true,
+      "type": "dict",
+      "items": 3,
+      "duration_ms": 3369
+    },
+    {
+      "path": "/fapi/v1/klines",
+      "params": {
+        "symbol": "0GUSDT",
+        "interval": "5m",
+        "limit": 150
+      },
+      "ok": true,
+      "type": "list",
+      "items": 150,
+      "duration_ms": 3974
+    },
+    {
+      "path": "/fapi/v1/klines",
+      "params": {
+        "symbol": "1000BONKUSDT",
+        "interval": "5m",
+        "limit": 150
+      },
+      "ok": true,
+      "type": "list",
+      "items": 150,
+      "duration_ms": 3359
+    }
+  ]
+}

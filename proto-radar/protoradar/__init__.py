@@ -1,2 +1,2 @@
 """PROTO SHORT RADAR: radar experimental de solo lectura para futuros USDⓈ-M."""
-__version__ = '3.0.0'
+__version__ = '3.1.0'

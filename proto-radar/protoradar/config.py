@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import urllib.parse
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -17,6 +18,29 @@ class ConfigError(ValueError):
     """Valor de configuración inválido; el mensaje es apto para mostrar al usuario."""
 
 
+def _env_value(value, key):
+    """Valores literales; # inicia comentario fuera de comillas y tras espacio.
+
+    No expande variables, ejecuta comandos ni interpreta barras de rutas Windows.
+    """
+    value = value.strip()
+    if not value:
+        return ''
+    if value[0] in ('"', "'"):
+        quote = value[0]
+        for i in range(1, len(value)):
+            if value[i] != quote:
+                continue
+            suffix = value[i + 1:].strip()
+            if suffix and not suffix.startswith('#'):
+                raise ConfigError(f'{key}: texto después del valor entre comillas')
+            return value[1:i]
+        raise ConfigError(f'{key}: comillas sin cerrar')
+    if value.startswith('#'):
+        return ''
+    return re.split(r'\s+#', value, maxsplit=1)[0].rstrip()
+
+
 def load_env_file(path: Path, environ=os.environ) -> int:
     """Carga líneas CLAVE=VALOR sin pisar variables ya definidas. Devuelve cuántas cargó."""
     if not path.is_file():
@@ -27,11 +51,9 @@ def load_env_file(path: Path, environ=os.environ) -> int:
         if not line or line.startswith('#') or '=' not in line:
             continue
         key, value = line.split('=', 1)
-        key, value = key.strip(), value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in '"\'':
-            value = value[1:-1]
+        key = key.strip()
         if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', key) and key not in environ:
-            environ[key] = value
+            environ[key] = _env_value(value, key)
             loaded += 1
     return loaded
 
@@ -57,7 +79,7 @@ class Config:
     min_volume: float = 1_000_000.0
     db_path: str = str(ROOT / 'radar.sqlite')
     api_base: str = 'https://fapi.binance.com'
-    hot_count: int = 15            # líderes de subida 24h analizados en cada ciclo
+    hot_count: int = 15            # candidatos por subida y rango 24h en cada ciclo
     rotate_count: int = 10         # símbolos del resto analizados por rotación
     retention_days: int = 30
     weight_limit: int = 1200       # pausa preventiva al alcanzar este peso por minuto
@@ -69,6 +91,8 @@ class Config:
     fee_pct: float = 0.05          # comisión taker por lado, en %
     slippage_pct: float = 0.02     # deslizamiento estimado por lado, en %
     max_stop_pct: float = 6.0
+    min_net_rr: float = 1.0        # recompensa/riesgo neto mínimo en el objetivo elegido
+    rr_target: int = 2             # objetivo fijo (TP1/TP2/TP3) para evaluar MIN_NET_RR
     pull_min: float = 3.0
     pull_max: float = 12.0
     min_listing_days: int = 7
@@ -97,8 +121,18 @@ class Config:
         if host not in LOCAL_HOSTS:
             raise ConfigError('HOST solo admite localhost; para acceso remoto use un proxy autenticado con TLS')
         api_base = env.get('RADAR_API_BASE', d.api_base).strip().rstrip('/')
-        if not re.match(r'^(https://[\w.-]+(:\d+)?|http://(127\.0\.0\.1|localhost)(:\d+)?)$', api_base):
-            raise ConfigError('RADAR_API_BASE debe ser https:// (o http://localhost para pruebas)')
+        try:
+            url = urllib.parse.urlsplit(api_base)
+            valid_api = (bool(url.hostname) and not any(c.isspace() for c in api_base)
+                         and url.username is None and url.password is None
+                         and not (url.path or url.query or url.fragment)
+                         and (url.port is None or 1 <= url.port <= 65535)
+                         and (url.scheme == 'https' or
+                              (url.scheme == 'http' and url.hostname in LOCAL_HOSTS)))
+        except ValueError:
+            valid_api = False
+        if not valid_api:
+            raise ConfigError('RADAR_API_BASE debe ser https:// o http://loopback para pruebas, sin ruta ni credenciales')
         token = env.get('TELEGRAM_BOT_TOKEN', '').strip()
         chat = env.get('TELEGRAM_CHAT_ID', '').strip()
         if bool(token) != bool(chat):
@@ -133,6 +167,8 @@ class Config:
             fee_pct=_number(env, 'FEE_PCT', d.fee_pct, 0, 1),
             slippage_pct=_number(env, 'SLIPPAGE_PCT', d.slippage_pct, 0, 1),
             max_stop_pct=_number(env, 'MAX_STOP_PCT', d.max_stop_pct, 0.5, 20),
+            min_net_rr=_number(env, 'MIN_NET_RR', d.min_net_rr, 0.1, 10),
+            rr_target=_number(env, 'RR_TARGET', d.rr_target, 1, 3, int),
             pull_min=pull_min,
             pull_max=pull_max,
             min_listing_days=_number(env, 'MIN_LISTING_DAYS', d.min_listing_days, 0, 365, int),

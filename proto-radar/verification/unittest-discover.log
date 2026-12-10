@@ -1,0 +1,116 @@
+test_desktop_filters_risk_policy_and_mobile_layout (test_browser.BrowserTests.test_desktop_filters_risk_policy_and_mobile_layout) ... skipped 'Pruebas visuales NO EJECUTADAS: falta un Chromium funcional o Playwright'
+test_history_stays_static_while_live_kpi_updates (test_browser.BrowserTests.test_history_stays_static_while_live_kpi_updates) ... skipped 'Pruebas visuales NO EJECUTADAS: falta un Chromium funcional o Playwright'
+test_partial_scan_keeps_rows_but_disables_copy (test_browser.BrowserTests.test_partial_scan_keeps_rows_but_disables_copy) ... skipped 'Pruebas visuales NO EJECUTADAS: falta un Chromium funcional o Playwright'
+test_payloads_are_text_not_executable_nodes (test_browser.BrowserTests.test_payloads_are_text_not_executable_nodes) ... skipped 'Pruebas visuales NO EJECUTADAS: falta un Chromium funcional o Playwright'
+test_backtest_excludes_open_downloaded_candle_and_uses_contract_tick (test_cli_regressions.CommandLineTests.test_backtest_excludes_open_downloaded_candle_and_uses_contract_tick) ... ok
+test_bad_quoted_env_reports_config_error_without_traceback (test_cli_regressions.CommandLineTests.test_bad_quoted_env_reports_config_error_without_traceback) ... ok
+test_concurrent_429_stops_other_waiters_and_persists (test_infra_regressions.ClientConcurrencyRegressions.test_concurrent_429_stops_other_waiters_and_persists) ... ok
+test_concurrent_gets_respect_gap_and_serial_transport (test_infra_regressions.ClientConcurrencyRegressions.test_concurrent_gets_respect_gap_and_serial_transport) ... ok
+test_decompressed_body_is_bounded (test_infra_regressions.ClientConcurrencyRegressions.test_decompressed_body_is_bounded) ... ok
+test_retry_after_http_date_is_respected (test_infra_regressions.ClientConcurrencyRegressions.test_retry_after_http_date_is_respected) ... ok
+test_unreliable_headers_do_not_reset_or_inflate_weight (test_infra_regressions.ClientConcurrencyRegressions.test_unreliable_headers_do_not_reset_or_inflate_weight) ... ok
+test_waiter_rechecks_pause_and_does_not_hold_state_lock (test_infra_regressions.ClientConcurrencyRegressions.test_waiter_rechecks_pause_and_does_not_hold_state_lock) ... ok
+test_bad_quotes_fail_with_key_not_value (test_infra_regressions.ConfigurationRegressions.test_bad_quotes_fail_with_key_not_value) ... ok
+test_inline_comments_quotes_and_literal_windows_paths (test_infra_regressions.ConfigurationRegressions.test_inline_comments_quotes_and_literal_windows_paths) ... ok
+test_ipv6_api_and_strict_local_http (test_infra_regressions.ConfigurationRegressions.test_ipv6_api_and_strict_local_http) ... ok
+test_rr_policy_validation (test_infra_regressions.ConfigurationRegressions.test_rr_policy_validation) ... ok
+test_304_has_no_length_and_connection_is_reusable (test_infra_regressions.HTTPRegressions.test_304_has_no_length_and_connection_is_reusable) ... ok
+test_csv_controls_and_leading_spaces (test_infra_regressions.HTTPRegressions.test_csv_controls_and_leading_spaces) ... ok
+test_duplicate_host_headers_are_rejected (test_infra_regressions.HTTPRegressions.test_duplicate_host_headers_are_rejected) ... ok
+test_etag_changes_between_instances_with_identical_clock (test_infra_regressions.HTTPRegressions.test_etag_changes_between_instances_with_identical_clock) ... ok
+test_health_reports_pause_even_when_previous_scan_is_recent (test_infra_regressions.HTTPRegressions.test_health_reports_pause_even_when_previous_scan_is_recent) ... ok
+test_ipv6_local_server_when_available (test_infra_regressions.HTTPRegressions.test_ipv6_local_server_when_available) ... ok
+test_blocks (test_radar.AnalysisTests.test_blocks) ... ok
+test_btc_penalty (test_radar.AnalysisTests.test_btc_penalty) ... ok
+test_confirmation (test_radar.AnalysisTests.test_confirmation) ... ok
+test_flat_is_ignored (test_radar.AnalysisTests.test_flat_is_ignored) ... ok
+test_malformed_input (test_radar.AnalysisTests.test_malformed_input) ... ok
+test_missing_microstructure_blocks (test_radar.AnalysisTests.test_missing_microstructure_blocks) ... ok
+test_open_candle_excluded_and_deterministic (test_radar.AnalysisTests.test_open_candle_excluded_and_deterministic) ... ok
+test_watch (test_radar.AnalysisTests.test_watch) ... ok
+test_backtest_finds_and_resolves_trade (test_radar.BacktestTests.test_backtest_finds_and_resolves_trade) ... ok
+test_ban_is_conservative (test_radar.ClientTests.test_ban_is_conservative) ... ok
+test_gives_up_and_reports (test_radar.ClientTests.test_gives_up_and_reports) ... ok
+test_pause_survives_restart (test_radar.ClientTests.test_pause_survives_restart) ... ok
+test_rate_limit_pauses_without_more_calls (test_radar.ClientTests.test_rate_limit_pauses_without_more_calls) ... ok
+test_retries_transient_then_succeeds (test_radar.ClientTests.test_retries_transient_then_succeeds) ... ok
+test_time_sync (test_radar.ClientTests.test_time_sync) ... ok
+test_weight_limit_gzip_and_format (test_radar.ClientTests.test_weight_limit_gzip_and_format) ... ok
+test_defaults_and_validation (test_radar.ConfigTests.test_defaults_and_validation) ... ok
+test_env_file (test_radar.ConfigTests.test_env_file) ... ok
+test_health_fails_before_first_scan (test_radar.EndToEndTests.test_health_fails_before_first_scan) ... ok
+test_http_api (test_radar.EndToEndTests.test_http_api) ... 20:35:23 INFO radar.scan: Catálogo actualizado: 6 perpetuos USDT
+20:35:23 INFO radar.scan: Barrido: 6/6 analizados, 4 resultados, 0 errores, peso 54
+ok
+test_outage_clears_rows (test_radar.EndToEndTests.test_outage_clears_rows) ... 20:35:24 INFO radar.scan: Catálogo actualizado: 6 perpetuos USDT
+20:35:24 INFO radar.scan: Barrido: 6/6 analizados, 4 resultados, 0 errores, peso 54
+ok
+test_scan_alerts_and_tracking (test_radar.EndToEndTests.test_scan_alerts_and_tracking) ... 20:35:24 INFO radar.scan: Catálogo actualizado: 6 perpetuos USDT
+20:35:24 INFO radar.scan: Barrido: 6/6 analizados, 4 resultados, 0 errores, peso 54
+20:35:24 INFO radar.scan: Barrido: 6/6 analizados, 4 resultados, 0 errores, peso 66
+ok
+test_atr_vwap_tick (test_radar.IndicatorTests.test_atr_vwap_tick) ... ok
+test_rsi_and_ema (test_radar.IndicatorTests.test_rsi_and_ema) ... ok
+test_cli_check_and_bad_config (test_radar.MiscTests.test_cli_check_and_bad_config) ... ok
+test_csv_cell_neutralizes_formulas (test_radar.MiscTests.test_csv_cell_neutralizes_formulas) ... ok
+test_frontend_has_no_inline_code (test_radar.MiscTests.test_frontend_has_no_inline_code) ... ok
+test_frontend_syntax (test_radar.MiscTests.test_frontend_syntax) ... ok
+test_token_never_logged (test_radar.NotifyTests.test_token_never_logged) ... ok
+test_migrates_v1_database (test_radar.StorageTests.test_migrates_v1_database) ... ok
+test_retention (test_radar.StorageTests.test_retention) ... ok
+test_wal_dedupe_filters (test_radar.StorageTests.test_wal_dedupe_filters) ... ok
+test_incremental_and_expiry (test_radar.TrackerTests.test_incremental_and_expiry) ... ok
+test_stats (test_radar.TrackerTests.test_stats) ... ok
+test_stop_first_in_same_candle (test_radar.TrackerTests.test_stop_first_in_same_candle) ... ok
+test_targets_then_stop_and_tp3 (test_radar.TrackerTests.test_targets_then_stop_and_tp3) ... ok
+test_cache_only_tracking_updates_cached_outcome_and_skips_missing (test_scanner_regressions.ScannerRegressionTests.test_cache_only_tracking_updates_cached_outcome_and_skips_missing) ... ok
+test_cached_later_rows_do_not_skip_deferred_fetches (test_scanner_regressions.ScannerRegressionTests.test_cached_later_rows_do_not_skip_deferred_fetches) ... ok
+test_cursor_visits_expired_records_after_first_page_during_pause (test_scanner_regressions.ScannerRegressionTests.test_cursor_visits_expired_records_after_first_page_during_pause) ... ok
+test_expired_without_cache_closes_unverified_without_network (test_scanner_regressions.ScannerRegressionTests.test_expired_without_cache_closes_unverified_without_network) ... ok
+test_fetch_budget_rotates_past_deferred_rows (test_scanner_regressions.ScannerRegressionTests.test_fetch_budget_rotates_past_deferred_rows) ... ok
+test_hot_selection_includes_large_range_with_flat_day (test_scanner_regressions.ScannerRegressionTests.test_hot_selection_includes_large_range_with_flat_day) ... ok
+test_legacy_without_cache_closes_explicitly_unverified (test_scanner_regressions.ScannerRegressionTests.test_legacy_without_cache_closes_explicitly_unverified) ... ok
+test_mid_scan_pause_keeps_fifteen_signals_and_outcomes (test_scanner_regressions.ScannerRegressionTests.test_mid_scan_pause_keeps_fifteen_signals_and_outcomes) ... 20:35:26 INFO radar.scan: Barrido: 15/25 analizados, 15 resultados, 0 errores, peso 0
+ok
+test_observation_is_fresh_but_open_snapshot_candle_stays_excluded (test_scanner_regressions.ScannerRegressionTests.test_observation_is_fresh_but_open_snapshot_candle_stays_excluded) ... ok
+test_partial_signal_alert_is_explicitly_qualified (test_scanner_regressions.ScannerRegressionTests.test_partial_signal_alert_is_explicitly_qualified) ... 20:35:26 INFO radar.scan: Barrido: 1/2 analizados, 1 resultados, 0 errores, peso 0
+ok
+test_pick_rejects_stale_future_and_nonfinite_tickers (test_scanner_regressions.ScannerRegressionTests.test_pick_rejects_stale_future_and_nonfinite_tickers) ... ok
+test_prefilter_avoids_microstructure_requests_and_full_analysis (test_scanner_regressions.ScannerRegressionTests.test_prefilter_avoids_microstructure_requests_and_full_analysis) ... ok
+test_rotation_covers_rest_without_duplicates (test_scanner_regressions.ScannerRegressionTests.test_rotation_covers_rest_without_duplicates) ... ok
+test_rotation_cursor_survives_changing_hot_rankings (test_scanner_regressions.ScannerRegressionTests.test_rotation_cursor_survives_changing_hot_rankings) ... ok
+test_run_does_not_erase_previous_rows_when_pause_already_active (test_scanner_regressions.ScannerRegressionTests.test_run_does_not_erase_previous_rows_when_pause_already_active) ... ok
+test_total_open_count_is_not_truncated_at_five_hundred (test_scanner_regressions.ScannerRegressionTests.test_total_open_count_is_not_truncated_at_five_hundred) ... ok
+test_tracking_download_reused_for_multiple_outcomes (test_scanner_regressions.ScannerRegressionTests.test_tracking_download_reused_for_multiple_outcomes) ... ok
+test_tracking_pause_still_visits_cache_without_more_requests (test_scanner_regressions.ScannerRegressionTests.test_tracking_pause_still_visits_cache_without_more_requests) ... ok
+test_fullwidth_formula_prefix_is_neutralized (test_storage_regressions.NotificationEvidenceTests.test_fullwidth_formula_prefix_is_neutralized) ... ok
+test_incomplete_tracking_does_not_advertise_excursions_as_measured (test_storage_regressions.NotificationEvidenceTests.test_incomplete_tracking_does_not_advertise_excursions_as_measured) ... ok
+test_partial_scan_alert_is_identified_before_levels (test_storage_regressions.NotificationEvidenceTests.test_partial_scan_alert_is_identified_before_levels) ... ok
+test_pending_keyset_and_future_schema_guard (test_storage_regressions.StorageEvidenceTests.test_pending_keyset_and_future_schema_guard) ... ok
+test_schema2_migrates_without_inventing_old_execution_evidence (test_storage_regressions.StorageEvidenceTests.test_schema2_migrates_without_inventing_old_execution_evidence) ... ok
+test_stats_use_expiry_close_and_exclude_missing_coverage (test_storage_regressions.StorageEvidenceTests.test_stats_use_expiry_close_and_exclude_missing_coverage) ... ok
+test_target_and_nested_policy_evidence_survive_roundtrip (test_storage_regressions.StorageEvidenceTests.test_target_and_nested_policy_evidence_survive_roundtrip) ... ok
+test_complete_history_finds_modeled_trade (test_strategy_regressions.BacktestTimingTests.test_complete_history_finds_modeled_trade) ... ok
+test_entry_price_and_signal_history_do_not_use_future_extremes (test_strategy_regressions.BacktestTimingTests.test_entry_price_and_signal_history_do_not_use_future_extremes) ... ok
+test_less_than_full_day_is_not_labelled_24h (test_strategy_regressions.BacktestTimingTests.test_less_than_full_day_is_not_labelled_24h) ... ok
+test_fixed_tp2_passes_but_tp1_below_one_is_disclosed (test_strategy_regressions.NetRiskPolicyTests.test_fixed_tp2_passes_but_tp1_below_one_is_disclosed) ... ok
+test_has_pump_without_indicator_work_and_closed_only (test_strategy_regressions.NetRiskPolicyTests.test_has_pump_without_indicator_work_and_closed_only) ... ok
+test_invalid_ohlc_or_time_gap_rejected (test_strategy_regressions.NetRiskPolicyTests.test_invalid_ohlc_or_time_gap_rejected) ... ok
+test_nonfinite_microstructure_blocks (test_strategy_regressions.NetRiskPolicyTests.test_nonfinite_microstructure_blocks) ... ok
+test_tp1_gate_cannot_hide_positive_costs (test_strategy_regressions.NetRiskPolicyTests.test_tp1_gate_cannot_hide_positive_costs) ... ok
+test_unrounded_rr_drives_gate (test_strategy_regressions.NetRiskPolicyTests.test_unrounded_rr_drives_gate) ... ok
+test_expiry_mark_to_market_and_ignore_after_horizon (test_strategy_regressions.OutcomeCoverageTests.test_expiry_mark_to_market_and_ignore_after_horizon) ... ok
+test_expiry_without_coverage_has_no_fabricated_pnl (test_strategy_regressions.OutcomeCoverageTests.test_expiry_without_coverage_has_no_fabricated_pnl) ... ok
+test_gap_through_stop_fills_at_open (test_strategy_regressions.OutcomeCoverageTests.test_gap_through_stop_fills_at_open) ... ok
+test_legacy_outcome_is_not_reconstructed_with_new_costs (test_strategy_regressions.OutcomeCoverageTests.test_legacy_outcome_is_not_reconstructed_with_new_costs) ... ok
+test_missing_candles_excluded_even_when_later_target_is_hit (test_strategy_regressions.OutcomeCoverageTests.test_missing_candles_excluded_even_when_later_target_is_hit) ... ok
+test_pre_entry_extremes_are_not_fills (test_strategy_regressions.OutcomeCoverageTests.test_pre_entry_extremes_are_not_fills) ... ok
+test_reprocessing_closed_outcome_is_idempotent (test_strategy_regressions.OutcomeCoverageTests.test_reprocessing_closed_outcome_is_idempotent) ... ok
+test_same_candle_is_flagged_and_stop_first_assumed (test_strategy_regressions.OutcomeCoverageTests.test_same_candle_is_flagged_and_stop_first_assumed) ... ok
+test_tick_rounded_target_touch (test_strategy_regressions.OutcomeCoverageTests.test_tick_rounded_target_touch) ... ok
+test_tp1_policy_stays_a_win_after_later_stop (test_strategy_regressions.OutcomeCoverageTests.test_tp1_policy_stays_a_win_after_later_stop) ... ok
+
+----------------------------------------------------------------------
+Ran 102 tests in 6.226s
+
+OK (skipped=4)

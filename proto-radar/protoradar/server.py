@@ -6,6 +6,8 @@ import hashlib
 import io
 import json
 import logging
+import secrets
+import socket
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -55,7 +57,11 @@ def _int(query, name, default, low, high):
 def csv_cell(value):
     """Neutraliza fórmulas al abrir el CSV en una hoja de cálculo."""
     text = '' if value is None else str(value)
-    return "'" + text if text[:1] in ('=', '+', '-', '@') and not _is_number(text) else text
+    stripped = text.lstrip()
+    prefix = text[:len(text) - len(stripped)]
+    control_prefix = any(char in '\t\r\n' for char in prefix)
+    formula_prefix = stripped[:1] in ('=', '+', '-', '@', '＝', '＋', '－', '＠') and not _is_number(stripped)
+    return "'" + text if control_prefix or formula_prefix else text
 
 
 def _is_number(text):
@@ -83,6 +89,7 @@ def make_handler(scanner, store, port):
     if port == 80:
         allowed_hosts |= {'127.0.0.1', 'localhost', '[::1]'}
     static_cache = {}
+    instance_id = secrets.token_hex(16)  # distinto incluso tras reinicios en el mismo segundo
 
     def static(path):
         name, mime = STATIC[path]
@@ -110,14 +117,14 @@ def make_handler(scanner, store, port):
             self.send_response(code)
             if code != 304:
                 self.send_header('Content-Type', mime)
-            self.send_header('Content-Length', str(len(data)))
+                self.send_header('Content-Length', str(len(data)))
             self.send_header('Cache-Control', 'no-cache' if etag else 'no-store')
             if etag:
                 self.send_header('ETag', etag)
             for key, value in {**SECURITY_HEADERS, **(extra or {})}.items():
                 self.send_header(key, value)
             self.end_headers()
-            if self.command != 'HEAD':
+            if self.command != 'HEAD' and code != 304:
                 self.wfile.write(data)
 
         def error(self, code, message, extra=None):
@@ -125,7 +132,8 @@ def make_handler(scanner, store, port):
 
         def route(self):
             # Anti DNS-rebinding: solo se atienden peticiones dirigidas a localhost.
-            if self.headers.get('Host', '').lower() not in allowed_hosts:
+            if (len(self.headers.get_all('Host', [])) != 1 or
+                    self.headers.get('Host', '').lower() not in allowed_hosts):
                 return self.error(403, 'Host no permitido')
             url = urllib.parse.urlparse(self.path)
             path, query = url.path, urllib.parse.parse_qs(url.query)
@@ -133,12 +141,14 @@ def make_handler(scanner, store, port):
                 return self.reply(200, *static(path))
             if path == '/api/state':
                 state = scanner.snapshot()
-                return self.reply(200, json.dumps(state).encode(), etag=f'"s{state["started"]:.0f}-{state["version"]}"')
+                return self.reply(200, json.dumps(state).encode(), etag=f'"s{instance_id}-{state["version"]}"')
             if path == '/health':
                 s = scanner.snapshot()
                 age = None if s['updated'] is None else round(time.time() - s['updated'], 1)
-                ok = store.healthy() and age is not None and age < 3 * s['interval'] + 60
-                body = dict(ok=ok, status=s['status'], age_seconds=age, version=__version__, db=store.healthy(),
+                db_ok = store.healthy()
+                active = s['status'] in ('Conectado', 'Parcial') and s.get('pause_until', 0) <= time.time()
+                ok = db_ok and active and age is not None and 0 <= age < 3 * s['interval'] + 60
+                body = dict(ok=ok, status=s['status'], age_seconds=age, version=__version__, db=db_ok,
                             used_weight_1m=s.get('used_weight_1m'), pause_until=s.get('pause_until'),
                             api_requests=s.get('api_requests'), api_errors=s.get('api_errors'),
                             uptime_seconds=round(time.time() - s['started']))
@@ -188,7 +198,13 @@ def make_handler(scanner, store, port):
 
 
 def make_server(cfg, scanner, store):
-    server = ThreadingHTTPServer((cfg.host, cfg.port), make_handler(scanner, store, cfg.port))
+    if cfg.host == '::1':
+        class IPv6Server(ThreadingHTTPServer):
+            address_family = socket.AF_INET6
+        server_type = IPv6Server
+    else:
+        server_type = ThreadingHTTPServer
+    server = server_type((cfg.host, cfg.port), make_handler(scanner, store, cfg.port))
     server.daemon_threads = True
     if cfg.port == 0:  # puerto efímero (pruebas): reconstruir la lista de Host permitidos
         server.RequestHandlerClass = make_handler(scanner, store, server.server_port)

@@ -47,8 +47,8 @@ def self_check(cfg, store):
 
 def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
-    load_env_file(ROOT / '.env')
     try:
+        load_env_file(ROOT / '.env')
         cfg = Config.from_env().with_overrides(port=args.port)
         if not 1024 <= cfg.port <= 65535:
             raise ConfigError('--port fuera de rango (1024 a 65535)')
@@ -79,8 +79,23 @@ def main(argv=None):
             symbol = args.backtest.upper()
             if not symbol.isalnum():
                 raise ConfigError('símbolo inválido')
-            klines = client.get('/fapi/v1/klines', expect=list, symbol=symbol, interval='5m', limit=1500)
-            print(json.dumps(run_backtest(klines, cfg), indent=2, ensure_ascii=False))
+            client.sync_time()
+            info = client.get('/fapi/v1/exchangeInfo', expect=dict)
+            contract = next((x for x in info.get('symbols', []) if x.get('symbol') == symbol
+                             and x.get('contractType') == 'PERPETUAL' and x.get('quoteAsset') == 'USDT'), None)
+            if contract is None:
+                raise ConfigError('El símbolo no es un perpetuo USDT del catálogo')
+            tick = next((float(f['tickSize']) for f in contract.get('filters', [])
+                         if f.get('filterType') == 'PRICE_FILTER'), None)
+            asof_ms = client.now_ms()
+            downloaded = client.get('/fapi/v1/klines', expect=list, symbol=symbol, interval='5m', limit=1500)
+            # Una vela abierta al pedirla no se transforma en histórica cerrada
+            # porque la descarga o el análisis tarden unos segundos.
+            klines = Scanner._closed_snapshot(downloaded, asof_ms)
+            result = run_backtest(klines, cfg, tick=tick)
+            result.update(symbol=symbol, tick=tick, data_asof_ms=asof_ms,
+                          excluded_open_candles=len(downloaded) - len(klines))
+            print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
         if args.once:
             print(json.dumps(scanner.scan_once(), indent=2, ensure_ascii=False))
@@ -106,7 +121,8 @@ def main(argv=None):
     signal.signal(signal.SIGINT, shutdown)
     if hasattr(signal, 'SIGTERM'):
         signal.signal(signal.SIGTERM, shutdown)
-    url = f'http://127.0.0.1:{cfg.port}'
+    browser_host = '[::1]' if cfg.host == '::1' else '127.0.0.1'
+    url = f'http://{browser_host}:{cfg.port}'
     log.info('Panel en %s (Ctrl+C para salir). Solo lectura, solo localhost.', url)
     if args.open:
         threading.Timer(1.0, webbrowser.open, (url,)).start()

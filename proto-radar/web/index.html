@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b1019">
 <meta name="robots" content="noindex">
-<title>PROTO RADAR 3.0</title>
+<title>PROTO RADAR 3.1</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -15,7 +15,7 @@
 <a class="skip" href="#rows">Saltar a los resultados</a>
 <header class="top">
   <div>
-    <h1><span aria-hidden="true">◉</span> PROTO SHORT RADAR <small>3.0</small></h1>
+    <h1><span aria-hidden="true">◉</span> PROTO SHORT RADAR <small>3.1</small></h1>
     <p class="sub">Binance USDⓈ-M · solo lectura · experimental</p>
   </div>
   <div class="actions">
@@ -62,8 +62,8 @@
     <input id="minScore" type="range" min="0" max="100" step="5" value="0">
   </label>
   <label class="check"><input id="favOnly" type="checkbox"> Solo favoritos</label>
-  <label title="Pérdida máxima aceptada si salta el stop">Riesgo USD <input id="risk" type="number" min="0" step="1" inputmode="decimal" placeholder="p. ej. 20"></label>
-  <label title="Para estimar margen y liquidación aproximada">Apalancamiento <input id="lev" type="number" min="1" max="125" step="1" inputmode="numeric" placeholder="p. ej. 5"></label>
+  <label title="Presupuesto de pérdida teórica al stop, con costes estimados">Riesgo USD <input id="risk" type="number" min="0" step="1" inputmode="decimal" placeholder="p. ej. 20"></label>
+  <label title="Para estimar únicamente el margen teórico">Apalancamiento <input id="lev" type="number" min="1" max="125" step="1" inputmode="numeric" placeholder="p. ej. 5"></label>
   <a id="csv" class="btn" href="/api/history.csv" download hidden>Exportar CSV</a>
   <button id="reload" type="button" hidden>Actualizar</button>
 </div>
@@ -79,9 +79,10 @@
     <li><b>Vigilancia</b>: hubo pump y no hay bloqueos, pero falta la ruptura.</li>
     <li><b>Bloqueada</b>: alguna condición invalida la idea (funding extremo, spread, stop lejano, datos incompletos…).</li>
     <li><b>Score</b>: suma de señales, no una probabilidad. Abra «Desglose del score» para ver cada punto.</li>
-    <li><b>R:R neto</b>: recompensa/riesgo descontando comisiones y deslizamiento estimados.</li>
-    <li><b>Seguimiento</b>: qué hizo el precio tras cada confirmación (MFE/MAE en múltiplos del riesgo).</li>
-    <li><b>Liquidación aprox.</b>: estimación simple con margen de mantenimiento del 0,5 %; el valor real depende del tramo de Binance.</li>
+    <li><b>Beneficio/riesgo neto</b>: descuenta comisiones y deslizamiento estimados. El objetivo usado como filtro se indica en cada tarjeta (TP2 por defecto). TP1 permanece en 1R bruto y su ratio neto es inferior a 1 con costes positivos.</li>
+    <li><b>Seguimiento</b>: observaciones MFE/MAE en múltiplos del riesgo inicial. La cobertura incompleta se excluye de las métricas; una vela no permite saber el orden exacto entre su máximo y su mínimo.</li>
+    <li><b>Calculadora</b>: tamaño teórico con costes y margen estimado. No calcula la liquidación ni el lote permitido; faltan las condiciones reales de la cuenta.</li>
+    <li><b>Números</b>: punto decimal y coma de miles, de forma uniforme.</li>
   </ul>
   <h3>Atajos</h3>
   <p><kbd>/</kbd> buscar · <kbd>r</kbd> radar · <kbd>h</kbd> historial · <kbd>t</kbd> seguimiento · <kbd>?</kbd> ayuda · <kbd>Esc</kbd> cerrar</p>

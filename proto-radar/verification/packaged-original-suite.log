@@ -1,0 +1,41 @@
+test_blocks (tests.test_radar.AnalysisTests.test_blocks) ... ok
+test_btc_penalty (tests.test_radar.AnalysisTests.test_btc_penalty) ... ok
+test_confirmation (tests.test_radar.AnalysisTests.test_confirmation) ... ok
+test_flat_is_ignored (tests.test_radar.AnalysisTests.test_flat_is_ignored) ... ok
+test_malformed_input (tests.test_radar.AnalysisTests.test_malformed_input) ... ok
+test_missing_microstructure_blocks (tests.test_radar.AnalysisTests.test_missing_microstructure_blocks) ... ok
+test_open_candle_excluded_and_deterministic (tests.test_radar.AnalysisTests.test_open_candle_excluded_and_deterministic) ... ok
+test_watch (tests.test_radar.AnalysisTests.test_watch) ... ok
+test_backtest_finds_and_resolves_trade (tests.test_radar.BacktestTests.test_backtest_finds_and_resolves_trade) ... ok
+test_ban_is_conservative (tests.test_radar.ClientTests.test_ban_is_conservative) ... ok
+test_gives_up_and_reports (tests.test_radar.ClientTests.test_gives_up_and_reports) ... ok
+test_pause_survives_restart (tests.test_radar.ClientTests.test_pause_survives_restart) ... ok
+test_rate_limit_pauses_without_more_calls (tests.test_radar.ClientTests.test_rate_limit_pauses_without_more_calls) ... ok
+test_retries_transient_then_succeeds (tests.test_radar.ClientTests.test_retries_transient_then_succeeds) ... ok
+test_time_sync (tests.test_radar.ClientTests.test_time_sync) ... ok
+test_weight_limit_gzip_and_format (tests.test_radar.ClientTests.test_weight_limit_gzip_and_format) ... ok
+test_defaults_and_validation (tests.test_radar.ConfigTests.test_defaults_and_validation) ... ok
+test_env_file (tests.test_radar.ConfigTests.test_env_file) ... ok
+test_health_fails_before_first_scan (tests.test_radar.EndToEndTests.test_health_fails_before_first_scan) ... ok
+test_http_api (tests.test_radar.EndToEndTests.test_http_api) ... ok
+test_outage_clears_rows (tests.test_radar.EndToEndTests.test_outage_clears_rows) ... ok
+test_scan_alerts_and_tracking (tests.test_radar.EndToEndTests.test_scan_alerts_and_tracking) ... ok
+test_atr_vwap_tick (tests.test_radar.IndicatorTests.test_atr_vwap_tick) ... ok
+test_rsi_and_ema (tests.test_radar.IndicatorTests.test_rsi_and_ema) ... ok
+test_cli_check_and_bad_config (tests.test_radar.MiscTests.test_cli_check_and_bad_config) ... ok
+test_csv_cell_neutralizes_formulas (tests.test_radar.MiscTests.test_csv_cell_neutralizes_formulas) ... ok
+test_frontend_has_no_inline_code (tests.test_radar.MiscTests.test_frontend_has_no_inline_code) ... ok
+test_frontend_syntax (tests.test_radar.MiscTests.test_frontend_syntax) ... ok
+test_token_never_logged (tests.test_radar.NotifyTests.test_token_never_logged) ... ok
+test_migrates_v1_database (tests.test_radar.StorageTests.test_migrates_v1_database) ... ok
+test_retention (tests.test_radar.StorageTests.test_retention) ... ok
+test_wal_dedupe_filters (tests.test_radar.StorageTests.test_wal_dedupe_filters) ... ok
+test_incremental_and_expiry (tests.test_radar.TrackerTests.test_incremental_and_expiry) ... ok
+test_stats (tests.test_radar.TrackerTests.test_stats) ... ok
+test_stop_first_in_same_candle (tests.test_radar.TrackerTests.test_stop_first_in_same_candle) ... ok
+test_targets_then_stop_and_tp3 (tests.test_radar.TrackerTests.test_targets_then_stop_and_tp3) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 2.599s
+
+OK

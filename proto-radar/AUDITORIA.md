@@ -1,163 +1,158 @@
-# Auditoría de PROTO SHORT RADAR 2.0 y 100 mejoras de la versión 3.0
+# Revisión independiente y corrección de PROTO SHORT RADAR 3.0 → 3.1
 
-## Parte 1. Hallazgos de la auditoría (versión 2.0)
+**Fecha:** 10 de diciembre de 2026, República Dominicana (UTC−04:00).  
+**Resultado:** paquete 3.1.0 implementado y verificado con el alcance detallado abajo.  
+**Entrada:** ZIP v3.0 aportado en esta conversación; la autoría Claude y el informe Gemini fueron indicados por el usuario.  
+**SHA-256 del ZIP recibido:** a5b869108dca605877a7f0b45681f6d255f0acaf1ce602c8f3560439524fa42d.
 
-Gravedad: **A** alta, **M** media, **B** baja.
+La auditoría recibida identifica defectos reales. Se aplicaron correcciones sobre una copia del proyecto y se conservaron sus módulos y funciones de lectura. Hay dos matices decisivos: exigir 1:1 neto al TP1 de 1R bloquea cualquier configuración con costes positivos, y un rango de 24h no mide una variación de 15m. Ninguna prueba de software demuestra una estrategia rentable.
 
-| # | Grav. | Hallazgo | Resuelto en |
-|---|---|---|---|
-| H1 | A | El servidor no validaba la cabecera `Host`: una web maliciosa podía leer el panel local mediante DNS rebinding. | Mejora 1 |
-| H2 | A | La pausa por 429/418 vivía solo en memoria: reiniciar el programa la saltaba y podía agravar un baneo de IP. | 18 |
-| H3 | A | Un valor mal escrito en `PORT`, `SCAN_SECONDS` o `MIN_VOLUME` hacía caer el programa con una traza, o fallaba en cada barrido. | 74 |
-| H4 | M | Velas malformadas (NaN, negativas, campos ausentes) no se validaban; un `priceChangePercent` ausente lanzaba `KeyError`. | 35, 55 |
-| H5 | M | Las variables globales de límite (`PAUSE_UNTIL`, `WEIGHT`) se leían y escribían entre hilos sin bloqueo. | 26 |
-| H6 | M | La rotación se ordenaba por cambio de precio, que varía en cada ciclo: algunos símbolos podían no analizarse nunca. | 30 |
-| H7 | M | Sin reintentos: un fallo de red puntual marcaba todo el barrido como «Sin conexión» y vaciaba el panel. | 19 |
-| H8 | M | Los errores por símbolo se tragaban sin dejar rastro de cuál falló ni por qué. | 29 |
-| H9 | M | Se usaba el reloj local para decidir si una vela estaba cerrada; con el reloj desfasado se analizaban velas abiertas. | 25 |
-| H10 | M | Stops y objetivos sin ajustar al tick del contrato: precios imposibles de introducir en una orden. | 39 |
-| H11 | M | Se repetía el mismo aviso de Telegram cada vela mientras durase la condición. | 69 |
-| H12 | M | `/health` devolvía lo mismo que `/api/state` y siempre 200, incluso sin datos: inútil para monitorizar. | 9 |
-| H13 | M | Sin `Content-Length` ni soporte de `HEAD`; cualquier método distinto de GET devolvía un 501 genérico. | 4, 5, 6 |
-| H14 | M | Los objetivos 1R/2R/3R ignoraban comisiones: el «1R» real es menor que 1. | 49 |
-| H15 | B | El ATR era una media simple de 14 rangos (así documentado), menos robusta que el ATR de Wilder. | 38 |
-| H16 | B | El RSI se recalculaba 7 veces por símbolo sobre la serie completa. | 37 |
-| H17 | B | División por cero posible si el primer dato de OI era 0 (se contaba como error del símbolo). | 32 |
-| H18 | B | `Ctrl+C` terminaba con una traza; un puerto ocupado, también. | 33, 34 |
-| H19 | B | HTML sin `<head>`/`<body>`, controles sin etiqueta, sin estados de foco: accesibilidad deficiente. | 85, 100 |
-| H20 | B | El botón «Actualizar historial» no hacía nada fuera de la vista de historial, sin indicarlo. | 97 |
-| H21 | B | Señales a favor y bloqueos mezclados en la misma lista `reasons`. | 41 |
-| H22 | B | Código en líneas de más de 800 caracteres en un único archivo: prácticamente imposible de revisar. | 78 |
-| H23 | B | Cada petición HTTP escribía una línea en la consola, ocultando los mensajes útiles. | 77 |
-| H24 | B | El panel seguía consultando cada 5 s con la pestaña oculta y sin espera creciente ante fallos. | 88 |
+## 1. Qué se comprobó
 
-Lo que ya estaba bien y se conserva: solo lectura, solo localhost, sin claves de Binance, CSP, inserción
-con `textContent` (sin `innerHTML`), SQLite en WAL con clave primaria que evita duplicados, bloqueo de la
-señal cuando faltan datos de microestructura y vaciado del panel cuando se pierde la conexión.
+| Verificación | Resultado de esta revisión |
+|---|---|
+| Suite original de la v3 recibida, `python3 -m unittest -v tests.test_radar` | 36/36 aprobadas en Python 3.12.16 |
+| Descubrimiento original, `python3 -m unittest discover -s tests` | Fallo reproducido por importación relativa de fake_binance |
+| Suite nueva, descubrimiento directo | 102 casos: 98 aprobados y 4 omitidos explícitamente |
+| Sintaxis JavaScript | Comprobada por Node en la suite |
+| HTTP local, HEAD, query strings, ETag, 304, Host, IPv6 | Ejecutados con servidores HTTP locales reales |
+| HTTP 429/418, reinicio con pausa persistente, concurrencia | Ejecutados con transporte local/simulado; no se provocó un baneo real |
+| SQLite WAL, migración, persistencia de resultados y conteos | Ejecutados sobre bases temporales |
+| Conexión real a Binance | Barrido acotado completado sin errores; detalles en sección 2 |
+| Renderizado visual y prueba XSS dinámica en Chromium | No ejecutados: lanzador sin binario funcional; descarga de Chromium rechazada con HTTP 403 |
+| Envío real a Telegram | No ejecutado; envío desactivado en prueba real |
+| Windows/macOS | Lanzadores revisados; no ejecutados en esos sistemas |
+| Disponibilidad 24/7, WebSocket y rentabilidad | No demostradas ni desplegadas |
 
-## Parte 2. Las 100 mejoras
+Los cuatro casos visuales figuran como SKIP en `verification/unittest-discover.log`; no se cuentan entre las 98 aprobaciones. Las aserciones originales de tracking se actualizaron para usar velas OHLC válidas, objetivos/costes y tiempos reales de 5m. El fixture original de backtest tenía 209 velas y se amplió con 150 velas previas para que contenga un día completo. No se conservaron expectativas basadas en datos inválidos.
 
-### Seguridad
-1. Validación de la cabecera `Host` contra DNS rebinding (403 si no es localhost).
-2. CSP endurecida: `default-src 'none'` con directivas explícitas y `form-action 'none'`.
-3. Cabeceras `X-Frame-Options`, `Cross-Origin-Resource-Policy`, `Cross-Origin-Opener-Policy` y `Permissions-Policy`.
-4. Los métodos de escritura (POST, PUT, DELETE, PATCH, OPTIONS) reciben 405 con `Allow: GET, HEAD`.
-5. Respuestas HTTP/1.1 correctas con `Content-Length`.
-6. Soporte de `HEAD`.
-7. Tiempo límite de 15 s por conexión para que clientes lentos no retengan hilos.
-8. La cabecera `Server` ya no revela la versión de Python.
-9. `/health` propio: resumen mínimo sin filas y 503 cuando el radar no está sano.
-10. Parámetros de consulta validados (rangos y formatos) con 400 en lugar de 500.
-11. Formato del token y del chat de Telegram validado al arrancar; el token nunca aparece en logs.
-12. Contexto TLS explícito con verificación de certificados y `User-Agent` genérico.
-13. Tamaño máximo de respuesta (20 MB) y validación del tipo de cada respuesta de la API.
-14. El CSV neutraliza celdas que empiezan por `=`, `+`, `-` o `@` (inyección de fórmulas).
-15. `RADAR_API_BASE` solo admite `https://` o `http://localhost`.
-16. Enlaces externos con `rel="noopener noreferrer"`.
-17. Errores JSON uniformes (400/403/404/405/500) sin trazas ni rutas internas.
+El informe de Claude recibido permanece, sin modificaciones, en `docs/AUDITORIA_V3_RECIBIDA.md`. Sus afirmaciones sobre un navegador en otro entorno no equivalen a una prueba visual ejecutada en esta revisión.
 
-### Fiabilidad frente a la API
-18. La pausa por límite se guarda en SQLite y sobrevive a reinicios.
-19. Reintentos con espera creciente ante fallos de red y errores 5xx.
-20. Los 4xx no se reintentan; el 451 se explica («no disponible desde esta región»).
-21. El 403 del cortafuegos de Binance se trata como límite y pausa la API.
-22. Pausa preventiva configurable (`WEIGHT_LIMIT`) alineada con la ventana real del minuto.
-23. Separación mínima configurable entre peticiones (`REQUEST_GAP_MS`).
-24. Respuestas comprimidas con gzip (menos ancho de banda en el ticker completo).
-25. Sincronización con el reloj del servidor para decidir qué velas están cerradas.
-26. Estado del cliente protegido con bloqueo entre hilos.
-27. Métricas de peticiones, errores, latencia y desfase de reloj.
-28. El motivo de la pausa se guarda y se muestra en el panel con cuenta atrás.
-29. Un símbolo defectuoso no detiene el barrido y queda registrado cuál fue y por qué.
-30. Rotación alfabética estable que garantiza recorrer todo el universo.
-31. Se descartan tickers sin actualizar desde hace más de 10 minutos.
-32. Protección contra división por cero en OI y contra libros cruzados en el spread.
-33. Apagado limpio con `Ctrl+C` o SIGTERM.
-34. Mensaje claro si el puerto está ocupado.
+## 2. Prueba real acotada
 
-### Análisis
-35. Validación completa de velas: NaN, valores no positivos, máximos menores que mínimos, campos ausentes.
-36. Reloj inyectable (`now_ms`): análisis determinista y comprobable.
-37. RSI calculado en una sola pasada y protegido cuando faltan datos.
-38. ATR de Wilder real en lugar de la media simple de rangos.
-39. Stop y objetivos ajustados al `tickSize` del contrato.
-40. Desglose auditable del score: cada señal con sus puntos.
-41. Señales, advertencias y bloqueos en campos separados.
-42. Nueva señal: divergencia bajista de RSI.
-43. Nueva señal: mecha superior de rechazo cerca del máximo.
-44. Nueva señal: precio por debajo del VWAP de 4h.
-45. Contexto de mercado: penalización cuando BTC sube con fuerza.
-46. Nuevo bloqueo: contrato listado hace pocos días.
-47. Nuevo bloqueo: prima excesiva entre precio de marca y último precio.
-48. Nuevo bloqueo: stop tan ajustado que las comisiones se comen el riesgo.
-49. R:R neto de comisiones y deslizamiento para cada objetivo.
-50. Grado A–D además del score.
-51. Ratio taker promediado en tres periodos en vez de un solo dato.
-52. Interés abierto en USD, hora del próximo funding, ATR en % y máximo de 4h en cada resultado.
-53. Umbrales configurables: retroceso, stop máximo, score de confirmación, días de listado.
-54. El backtest y el radar comparten exactamente la misma función de análisis.
-55. Ticker incompleto o precio inválido: se descarta sin excepción.
+Se ejecutó un único barrido con `HOT_COUNT=3`, `ROTATE_COUNT=2`, `TRACK_MAX=0`, sin reintentos y con Telegram desactivado. Fuente: `https://fapi.binance.com`. El detalle de endpoints, duración y estado está en `verification/live-scan.json`.
 
-### Datos y seguimiento
-56. Seguimiento MFE/MAE de cada confirmación durante 24 h (configurable).
-57. Criterio conservador (el stop cuenta primero) y avance incremental sin reprocesar velas.
-58. Estadísticas de resultados en `/api/stats`.
-59. Listado de seguimientos en `/api/outcomes`.
-60. Backtest técnico por línea de comandos (`--backtest`).
-61. Migraciones de esquema con `user_version`; una base de la 2.0 se actualiza sola.
-62. Columnas `score` y `created` e índice por símbolo.
-63. Historial con filtros (símbolo, estado, score, fecha) y paginación.
-64. Exportación del historial a CSV.
-65. Tabla de metadatos para estado persistente.
-66. Mantenimiento diario (`PRAGMA optimize`, checkpoint del WAL) y `synchronous=NORMAL`.
-67. Retención configurable, aplicada también a los seguimientos cerrados.
-68. Suite de 36 pruebas automáticas (antes 6), incluido un barrido de extremo a extremo.
+- Inicio: 10-12-2026, 16:32:41, República Dominicana.
+- Fin: 10-12-2026, 16:33:57, República Dominicana.
+- Catálogo: 522 contratos perpetuos USDT en estado TRADING.
+- Candidatos completados: 5 de 5 seleccionados.
+- Peticiones registradas por el cliente: 21, incluida sincronización de hora. La traza de `get()` contiene 20 porque `sync_time()` utiliza el transporte interno.
+- Errores de API: 0. Duración del barrido: 75.893 segundos.
+- Resultado puntual: 2 BLOQUEADA, 1 VIGILANCIA, 0 CONFIRMACION TECNICA; los otros 2 candidatos no generaron fila de pump.
 
-### Avisos
-69. Enfriamiento por símbolo para no repetir avisos.
-70. Score mínimo configurable para avisar.
-71. Mensaje de Telegram con objetivos, riesgo, R:R neto y descargo.
-72. Aviso al cerrarse un seguimiento (stop, objetivo o expiración).
-73. `--test-telegram` para comprobar la configuración.
+Las filas guardadas de esa muestra fueron SHELLUSDT bloqueada por retroceso fuera de rango, UMAUSDT bloqueada por distancia al stop/funding, y POWERUSDT en vigilancia. Son observaciones fechadas de una prueba, no indicaciones actuales para operar. No se abrió ninguna operación ni se usaron datos de una cuenta.
 
-### Configuración y operación
-74. Configuración centralizada y validada, con mensajes de error legibles.
-75. Soporte de archivo `.env`.
-76. Opciones `--port`, `--open`, `--once`, `--check` y `--version`.
-77. Registro con niveles y hora; las peticiones HTTP solo en `DEBUG`.
-78. Código modular y legible (`config`, `binance`, `analysis`, `scanner`, `storage`, `tracker`, `server`…).
-79. `radar.py` sigue funcionando como antes y comprueba la versión de Python.
-80. `iniciar.bat` detecta si falta Python y abre el navegador.
-81. `iniciar.sh` para Linux y macOS.
-82. `.env.example` documentado y `.gitignore` que excluye credenciales y bases de datos.
-83. Binance simulado para probar y hacer demostraciones sin red.
-84. `ETag` y respuestas 304 para el estado y los archivos estáticos.
+El resultado confirma lectura y procesamiento de esos endpoints desde este entorno en ese momento. No confirma acceso desde otra ubicación, cobertura de los 522 contratos en cada ciclo, entrega de avisos ni disponibilidad continua. La latencia observada refuerza que este diseño REST no debe venderse como detección instantánea.
 
-### Panel
-85. HTML semántico y válido con metadatos e icono.
-86. Tarjetas con color por estado, insignias y barra de score; bloqueadas al final.
-87. Aviso destacado de desconexión, pausa (con cuenta atrás) y datos antiguos, con el panel atenuado.
-88. Cabecera de estado en vivo y sondeo eficiente: se pausa con la pestaña oculta y espera más tras fallos.
-89. Alerta sonora al aparecer una confirmación nueva.
-90. Notificaciones del navegador.
-91. Número de confirmaciones en el título de la pestaña.
-92. Preferencias guardadas entre sesiones.
-93. Favoritos (siempre arriba) y silenciado de avisos por símbolo.
-94. Filtros nuevos: score mínimo, solo favoritos, sentido del orden y más criterios.
-95. Calculadora de tamaño de posición con margen, liquidación aproximada y aviso si llega antes que el stop.
-96. Gráfica con soporte, stop y objetivos, descripciones emergentes y texto alternativo.
-97. Pestañas de Historial (paginado, exportable) y Seguimiento (estadísticas y tabla).
-98. Tema claro y oscuro.
-99. Atajos de teclado y ventana de ayuda que explica cada concepto.
-100. Accesibilidad y adaptación: etiquetas, regiones `aria-live`, foco visible, enlace de salto, móvil e impresión.
+## 3. Hallazgos recibidos: decisión y cambios
 
-## Parte 3. Qué se verificó y qué no
+| Hallazgo de Gemini | Dictamen | Implementación y evidencia |
+|---|---|---|
+| RateLimited borra el trabajo parcial | Confirmado | El barrido conserva/persiste los completados y abre seguimiento; en la regresión de 25 símbolos, pausa en #16 conserva 15, con cero peticiones posteriores. Se publica estado parcial y contadores selected/attempted/scanned. |
+| Punto ciego al ordenar solo por 24h | Confirmado | Selección intercalada por subida y rango de 24h, con rotación por cursor estable. La prueba selecciona un rebote con 24h neutro y rango amplio. No garantiza detección inmediata de 15m. |
+| Confirmación con ratio neto insuficiente | Política insuficientemente explícita | MIN_NET_RR configurable aplicado a RR_TARGET explícito (TP2 por defecto); comparación sin redondear y objetivos fijos. Ver sección 4. |
+| Expectancy trata toda expiración como −1R | Confirmado | Cada política usa su salida modelada. Expiración con datos usa el último cierre completo; sin cobertura se excluye, sin PnL inventado. |
+| Cliente Binance no protegido íntegramente entre hilos | Confirmado | Lock de transporte más lock de estado; reserva/pausa sincronizadas, espera fuera del lock de estado y persistencia que no acorta pausas. Pruebas concurrentes. |
+| CSV omite tabulador y retorno de carro | Confirmado | Prefijos tras espacios, TAB/CR/LF y variantes Unicode de ancho completo; CSV generado con writer. Pruebas de celdas. |
+| Content-Length: 0 en 304 | Confirmado, impacto matizado | Se omite el campo y cuerpo en 304; se reutiliza la conexión en prueba. No se ha demostrado una desincronización de proxy. |
+| Dos análisis completos por símbolo | Confirmado | `has_pump()` sin indicadores para el prefiltro; cálculo completo único después de microestructura. |
+| Comparación tautológica del cierre previo | Confirmado | Se elimina. La regla sigue siendo un mínimo de las 12 velas previas con volumen, no un swing validado multitemporal. |
+| Ventana de 24h incompleta al inicio del backtest | Confirmado | Inicio tras DAY+1 cierres; señal con datos anteriores y entrada al open siguiente. |
+| Separadores numéricos mezclados | Confirmado estáticamente | Punto decimal y coma de miles consistentes en funciones numéricas. Sintaxis comprobada; renderizado nuevo pendiente de prueba visual. |
+| Comentarios en `.env` | Confirmado | Parser conserva # entre comillas y recorta comentarios posteriores. Errores de comillas se muestran como ConfigError sin traza. |
+| IPv6 local | Confirmado | Validación de URL IPv6 y servidor AF_INET6; HTTP local IPv6 ejecutado. |
+| ETag con inicio truncado al segundo | Confirmado | Identificador aleatorio de instancia, además de versión. |
+| Importación relativa de tests | Confirmado | Imports absolutos del paquete tests; descubrimiento directo funciona. |
 
-Verificado en esta revisión: las 36 pruebas pasan; un barrido completo contra el Binance simulado produce
-los cuatro estados esperados; el panel se abrió en Chromium sin errores de consola ni violaciones de CSP,
-en escritorio y móvil, con historial, seguimiento, ayuda y calculadora.
+## 4. Corrección matemática a la recomendación literal
 
-No verificado: respuestas reales de Binance (desde el entorno de revisión Binance responde 451 por región;
-el radar lo detecta y lo explica), entrega real por Telegram, ejecución en Windows y macOS, sonido y
-notificaciones en un navegador con interfaz. Las señales nuevas (42–44) y la penalización de BTC cambian
-la puntuación respecto a la 2.0: los umbrales siguen sin calibrar.
+Definimos `r` como la distancia porcentual al stop, `g` como el recorrido porcentual favorable y `c` como el coste estimado de ida/vuelta:
+
+`RR neto = (g − c) / (r + c)`.
+
+Para TP1 fijo en 1R, `g=r`. Si `c>0`, entonces `(r−c)/(r+c)<1`. Por tanto, imponer universalmente `net_rr[0] >= 1` no seleccionaría solo las malas señales: impediría todas las candidatas con costes positivos.
+
+Usando el ejemplo algebraico del informe, `r=0.35%` y `c=0.14%`:
+
+| Objetivo | Cálculo | Ratio neto |
+|---|---|---:|
+| TP1, 1R bruto | (0.35−0.14)/(0.35+0.14) | 0.428571 |
+| TP2, 2R bruto | (0.70−0.14)/(0.35+0.14) | 1.142857 |
+
+Además, una distancia de stop del 0.35% no demuestra por sí sola una confirmación posible con los valores por defecto: el retroceso mínimo del 3% y un stop por encima del máximo ya requieren una distancia mayor. El ejemplo sirve para explicar los costes; no reproduce toda la cadena de filtros por defecto.
+
+Decisión de diseño explícita en 3.1: `RR_TARGET=2` y `MIN_NET_RR=1.0`. Los objetivos continúan en 1R/2R/3R y el panel muestra qué TP se evalúa. Si se configura TP1 como objetivo del filtro con mínimo 1, el programa bloqueará las candidatas con costes positivos. Esto es coherencia de reglas, no evidencia de ventaja estadística.
+
+Los costes por defecto son supuestos: `2 × (0.05% comisión + 0.02% deslizamiento) = 0.14%`. No se consultó la tarifa de una cuenta ni se incorporaron pagos de funding. El resultado de seguimiento en R utiliza la distancia de precio al stop como denominador; el ratio neto de la tarjeta utiliza la pérdida estimada con costes. Se documentan ambas bases para no confundirlas.
+
+## 5. Defectos adicionales corregidos durante la integración
+
+### Seguimiento sin resultados inventados
+
+La v3.0 comparaba MFE con enteros de R, aunque los objetivos habían sido redondeados al tick. Ahora se compara el precio con los objetivos efectivos congelados. Se almacenan también costes, cobertura y políticas de salida.
+
+Una señal observada dentro de una vela de 5m no permite adjudicar todos los extremos de esa vela al tiempo posterior a la entrada. La vela se omite y se marca `entry_partial`. Los huecos se marcan `gap`, y los registros anteriores que carecen de evidencia se marcan `legacy_unverified`. Se conservan para revisión, pero se excluyen de las métricas de rendimiento. Esto puede dejar muchas señales reales sin rendimiento verificable hasta incorporar datos de mayor resolución; es una limitación sustancial, no un cero de rentabilidad.
+
+Las políticas TP1/TP2/TP3 son salidas completas independientes. Si una misma vela toca stop y objetivo, se registra `ambiguous` y el modelo toma stop primero. No se conoce el orden real por OHLC. Un gap de apertura sobre el stop usa esa apertura peor. Las excursiones de la vela no son una reconstrucción exacta del precio de ejecución.
+
+Cuando vence un seguimiento sin cobertura suficiente se guarda DATOS_INCOMPLETOS. Los antiguos abiertos se cierran como LEGACY_NO_VERIFICABLE sin asignarles los costes actuales. Los avisos de Telegram exponen esta calidad y no anuncian excursiones incompletas como rendimiento verificado.
+
+### Cola y datos guardados
+
+Se detectó que LIMIT 500 sobre los más recientes ocultaba seguimientos antiguos y que el contador podía mostrar 500 cuando existían 501. Se añadió un cursor de pendientes, conteo independiente y reparto de consultas. La regresión comprueba siete símbolos con presupuesto de dos descargas a lo largo de cuatro ciclos, y 501 vencidos procesados en dos páginas durante una pausa sin HTTP.
+
+SQLite migra al esquema 3 mediante una columna payload. Mantiene las columnas consultables y conserva la evidencia nueva completa. Las bases de un esquema futuro se rechazan sin degradarlas. Las estadísticas excluyen coberturas incompletas y muestran cuándo la muestra está limitada a los últimos 5000 cierres. Las señales pueden solaparse: su promedio no equivale al resultado de una cartera con capital limitado.
+
+### Precio y límites de API
+
+La documentación actual de Binance identifica el endpoint de precio v2 y advierte que las cabeceras de peso de bookTicker y price v2 no son exactas [1][2]. El cliente ya no toma esas cabeceras como autoridad: suma una estimación local, identificada como estimada en el estado. Esto no conoce tráfico ajeno que comparta IP ni garantiza ausencia de baneo.
+
+Se fija el instante de adquisición de las velas para que una vela descargada abierta no se convierta artificialmente en cerrada mientras se consultan otros endpoints. La observación final se fecha después de recibir el precio. El comando de backtest sincroniza hora, obtiene tick y elimina velas abiertas al descargarlas.
+
+### Presentación de riesgo
+
+La calculadora usa distancia al stop más costes para el tamaño teórico. Se retiró la cifra de liquidación basada en un mantenimiento universal supuesto: no se dispone del tramo, colateral y modalidad real de la cuenta. El margen permanece como cálculo teórico.
+
+El panel impide copiar entradas de un historial o de un barrido parcial/pausado/antiguo. Los avisos parciales se identifican como observaciones guardadas. Las preferencias de historial siguen separadas del estado vivo. Estos cambios de DOM fueron revisados estáticamente y su sintaxis pasó; las pruebas de navegador permanecen pendientes.
+
+## 6. Matices sobre las propuestas de arquitectura
+
+**WebSocket:** sigue pendiente. La documentación oficial actual muestra `wss://fstream.binance.com/market/ws/!ticker@arr`, y describe estadísticas móviles de 24h con solo símbolos que cambiaron en cada mensaje [3]. La ruta propuesta en el mensaje no debe copiarse como garantía de compatibilidad actual. Para medir 5m/15m hay que conservar muestras temporales, tratar calentamiento/huecos/reconexión y filtrar el universo correcto. No basta con leer el porcentaje diario del stream.
+
+**Calibración:** no se añadió `--calibrate`. Elegir los umbrales con mejor resultado y evaluarlos en las mismas 1500 velas reutiliza la muestra para selección y evaluación. Esa cifra de velas de 5m representa 7500 minutos, 125 horas o aproximadamente 5.21 días antes del calentamiento. No demuestra robustez entre regímenes. Hace falta separar muestras temporales, fijar reglas de evaluación y disponer de los datos históricos de los filtros vivos.
+
+**Filtro BTC de 15m:** no se añadió en esta revisión. Permanece el contexto diario existente. La afirmación de que una subida de BTC sea «el principal causante» de stops simultáneos no se comprobó con este paquete y no se presenta como hecho.
+
+## 7. Seguridad HTTP: qué permite la evidencia
+
+RFC 9110 §8.6 permite Content-Length en un 304 solamente si coincide con el tamaño de la representación que se enviaría en un 200 [4]. En el caso auditado, 0 era incorrecto. RFC 9112 §6.3 indica que un 304 termina al acabar sus cabeceras, independientemente de los campos [5]. Se corrigió el incumplimiento; no se afirma haber explotado ni demostrado desincronización de un proxy.
+
+OWASP incluye controles y variantes de caracteres entre los posibles prefijos de fórmulas CSV y advierte que no existe una sanitización universal para todas las hojas de cálculo y ciclos de guardado [6]. Las pruebas verifican bytes/celdas del exportador, no todos los comportamientos de Excel o LibreOffice al guardar y reabrir.
+
+## 8. Archivos para reproducir y continuar
+
+- Código modular: `protoradar/`; panel: `web/`.
+- Arranque y configuración: `README.md`, `iniciar.bat`, `iniciar.sh`, `.env.example`.
+- Tests originales adaptados: `tests/test_radar.py`.
+- Regresiones: `test_scanner_regressions.py`, `test_strategy_regressions.py`, `test_infra_regressions.py`, `test_storage_regressions.py`, `test_cli_regressions.py`.
+- Pruebas de navegador opcionales: `test_browser.py`; omitidas explícitamente en este entorno.
+- Evidencia: `verification/unittest-discover.log`, `verification/live-scan.json` y metadatos de verificación.
+- Integridad: `SHA256SUMS.txt` con hashes de archivos del paquete.
+
+El siguiente responsable debe respetar estas distinciones al ampliar el sistema: una prueba simulada no es un envío real, un dato de mercado leído no es una operación ejecutada, un resultado modelado no es rentabilidad demostrada, y una pausa no autoriza saltarse el límite de Binance. El código permanece como radar local para observación y pruebas, no como bot de ejecución.
+
+## Fuentes primarias consultadas
+
+[1] Binance, Futures USDⓈ-M — General Info: https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info
+
+[2] Binance, Futures USDⓈ-M — Market Data (Symbol Price Ticker V2, Symbol Order Book Ticker, Klines): https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data
+
+[3] Binance, Futures USDⓈ-M — Market WebSocket Streams, All Market Tickers: https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market
+
+[4] RFC 9110, §8.6 Content-Length: https://www.rfc-editor.org/rfc/rfc9110.html#name-content-length
+
+[5] RFC 9112, §6.3 Message Body Length: https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3
+
+[6] OWASP, CSV Injection: https://community.owasp.org/attacks/CSV_Injection
+
+Las cifras de pruebas y la muestra de mercado proceden de ejecuciones de esta revisión y se respaldan con los archivos de `verification/`. Las fórmulas, elecciones de política y sus limitaciones se explicitan como derivaciones o decisiones de diseño, no como conclusiones empíricas de rentabilidad.

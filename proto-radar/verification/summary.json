@@ -1,0 +1,32 @@
+{
+  "version": "3.1.0",
+  "date": "2026-12-10",
+  "timezone": "America/Santo_Domingo",
+  "python": "3.12.16",
+  "platform": "Linux",
+  "input_zip_sha256": "a5b869108dca605877a7f0b45681f6d255f0acaf1ce602c8f3560439524fa42d",
+  "baseline_tests": {
+    "passed": 36,
+    "discovery": "reproduced_relative_import_failure"
+  },
+  "revised_tests": {
+    "total": 102,
+    "passed": 98,
+    "skipped_visual": 4,
+    "errors": 0,
+    "failures": 0
+  },
+  "visual_blocker": "System Chromium launcher has no executable; Playwright Chromium download returned HTTP 403.",
+  "live_evidence": "live-scan.json",
+  "telegram_real_sent": false,
+  "windows_executed": false,
+  "macos_executed": false,
+  "continuous_monitoring_deployed": false,
+  "strategy_profitability_validated": false,
+  "packaged_original_suite": {
+    "passed": 36,
+    "failures": 0,
+    "errors": 0
+  },
+  "packaged_self_check": "passed"
+}

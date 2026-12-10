@@ -7,7 +7,6 @@ const STATUS = {
   'VIGILANCIA': ['s-watch', 'Vigilancia'],
   'BLOQUEADA': ['s-block', 'Bloqueada'],
 };
-const MMR = 0.005; // margen de mantenimiento supuesto para la liquidación aproximada
 
 // --- preferencias persistentes ---------------------------------------------
 const saved = (() => { try { return JSON.parse(localStorage.getItem('radar.settings')) || {}; } catch { return {}; } })();
@@ -27,8 +26,8 @@ let audio = null;
 const num = x => x === null || x === undefined || !Number.isFinite(Number(x)) ? null : Number(x);
 const fmt = x => num(x) === null ? 'N/D' : Number(x).toLocaleString('en-US', { maximumSignificantDigits: 8, useGrouping: false });
 const pct = (x, d = 2) => num(x) === null ? 'N/D' : Number(x).toFixed(d) + '%';
-const usd = x => num(x) === null ? 'N/D' : Number(x).toLocaleString('es', { maximumFractionDigits: 2 });
-const big = x => num(x) === null ? 'N/D' : Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 }).format(x);
+const usd = x => num(x) === null ? 'N/D' : Number(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const big = x => num(x) === null ? 'N/D' : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(x);
 function ago(ms) {
   if (!ms) return 'N/D';
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
@@ -86,14 +85,22 @@ function spark(x) {
 function calc(x) {
   const risk = Number(settings.risk), lev = Number(settings.lev), live = num(x.live), stop = num(x.stop);
   if (!(risk > 0) || live === null || stop === null || stop <= live) return null;
-  const qty = risk / (stop - live), notional = qty * live;
-  const box = el('div', { class: 'calc' }, el('div', { text: `Para arriesgar ${usd(risk)} USD: tamaño ≈ ${fmt(qty)} · nocional ≈ ${usd(notional)} USD` }));
+  const cost = num(x.cost_pct);
+  if (cost === null || cost < 0) return el('div', { class: 'calc', text: 'Este registro no conserva los costes estimados; tamaño no calculable.' });
+  const qty = risk / (stop - live + live * cost / 100), notional = qty * live;
+  const box = el('div', { class: 'calc' }, el('div', { text: `Pérdida teórica al stop ${usd(risk)} USD, con costes ${pct(cost)}: tamaño ≈ ${fmt(qty)} · nocional ≈ ${usd(notional)} USD` }));
   if (lev >= 1) {
-    const liq = live * (1 + 1 / lev - MMR);
-    box.append(el('div', { text: `Con ${lev}x: margen ≈ ${usd(notional / lev)} USD · liquidación aprox. ${fmt(liq)}` }));
-    if (liq <= stop) box.append(el('div', { class: 'warn', text: 'La liquidación llegaría antes que el stop: reduzca el apalancamiento.' }));
+    box.append(el('div', { text: `Con ${lev}x: margen teórico ≈ ${usd(notional / lev)} USD. Liquidación no calculada: requiere las condiciones de tu cuenta y contrato.` }));
   }
+  box.append(el('small', { text: 'Estimación sin ajuste al lote mínimo ni funding. El deslizamiento real puede superar el supuesto.' }));
   return box;
+}
+
+function usable(x) {
+  const age = x.observed ? Date.now() - x.observed : Infinity;
+  return online && !state.partial && !(state.pause_until * 1000 > Date.now())
+    && state.status === 'Conectado' && age >= -10000
+    && age <= Math.max(180000, 3 * (state.interval || 60) * 1000);
 }
 
 // --- tarjetas ----------------------------------------------------------------
@@ -141,7 +148,8 @@ function card(x) {
   if (tags.children.length) a.append(tags);
 
   if ((x.targets || []).length) {
-    a.append(el('p', { class: 'levels', text: 'Objetivos hipotéticos: ' + x.targets.map((t, i) => `${fmt(t)}${x.net_rr && num(x.net_rr[i]) !== null ? ` (R:R neto ${x.net_rr[i]})` : ''}`).join(' · ') }));
+    a.append(el('p', { class: 'levels', text: 'Objetivos hipotéticos: ' + x.targets.map((t, i) => `TP${i + 1} ${fmt(t)}${x.net_rr && num(x.net_rr[i]) !== null ? ` (beneficio/riesgo neto ${fmt(x.net_rr[i])})` : ''}`).join(' · ') }));
+    if (x.rr_target) a.append(el('p', { class: 'sub', text: `Filtro de beneficio/riesgo: TP${x.rr_target} ≥ ${fmt(x.min_net_rr)}. Ratio estimado: ${fmt(x.selected_net_rr)}. No es una probabilidad de alcanzarlo.` }));
     const c = calc(x);
     if (c) a.append(c);
   }
@@ -155,8 +163,9 @@ function card(x) {
     a.append(d);
   }
   if (x.status !== 'BLOQUEADA' && (x.targets || []).length) {
-    const b = el('button', { type: 'button', text: 'Copiar setup hipotético' });
+    const b = el('button', { type: 'button', class: 'copy-setup', 'data-observed': x.observed || 0, disabled: settings.view !== 'radar' || !usable(x), text: 'Copiar setup hipotético', title: 'Disponible solo con un barrido completo y reciente' });
     b.addEventListener('click', async () => {
+      if (settings.view !== 'radar' || !usable(x)) return;
       const text = `${x.symbol} SHORT experimental | Entrada ${fmt(x.live)} | SL ${fmt(x.stop)} (${pct(x.riskpct)}) | TP ${x.targets.map(fmt).join(' / ')} | Score ${x.score}/100 | No es recomendación`;
       try { await navigator.clipboard.writeText(text); b.textContent = 'Copiado ✓'; } catch { b.textContent = 'No se pudo copiar'; }
       setTimeout(() => { b.textContent = 'Copiar setup hipotético'; }, 2000);
@@ -178,8 +187,12 @@ function visibleRows() {
     if (key === 'score' && settings.desc && (a.status === 'BLOQUEADA') !== (b.status === 'BLOQUEADA')) return a.status === 'BLOQUEADA' ? 1 : -1; // bloqueadas al final
     const va = value(a), vb = value(b);
     if (va === null || vb === null) return (va === null) - (vb === null); // sin dato, al final
-    return key === 'symbol' ? dir * -String(va).localeCompare(String(vb)) : dir * (va - vb);
+    return key === 'symbol' ? dir * String(va).localeCompare(String(vb)) : dir * (va - vb);
   });
+}
+
+function quality(value) {
+  return ({ complete: 'Completa', entry_partial: 'Entrada dentro de una vela', gap: 'Hueco de datos', invalid: 'Datos inválidos', legacy_unverified: 'Registro anterior sin trazabilidad' })[value] || value || 'Sin verificar';
 }
 
 function renderTracking() {
@@ -187,15 +200,18 @@ function renderTracking() {
   box.replaceChildren();
   const s = stats || {};
   const grid = el('div', { class: 'grid' });
-  for (const [k, v] of [['Cerrados', s.closed ?? 0], ['Abiertos', s.open ?? 0], ['Alcanzó 1R', s.tp1_rate == null ? 'N/D' : s.tp1_rate + '%'],
+  for (const [k, v] of [['Cerrados observados', s.closed ?? 0], ['Abiertos', s.open ?? 0], ['Datos completos', s.metric_eligible ?? 0], ['Excluidos de métricas', s.metric_excluded ?? 0], ['Tocó TP1', s.tp1_rate == null ? 'N/D' : s.tp1_rate + '%'],
     ['Stop directo', s.stop_first_rate == null ? 'N/D' : s.stop_first_rate + '%'], ['MFE medio', s.avg_mfe_r == null ? 'N/D' : s.avg_mfe_r + 'R'], ['MAE medio', s.avg_mae_r == null ? 'N/D' : s.avg_mae_r + 'R']])
     grid.append(el('div', { class: 'stat' }, el('b', { text: String(v) }), el('span', { text: k })));
-  box.append(grid, el('p', { class: 'sub', text: 'Seguimiento de confirmaciones técnicas con velas de 5m. Muestra pequeña y sin ejecución real: no demuestra rentabilidad. Si una vela toca stop y objetivo, cuenta primero el stop.' }));
+  box.append(grid, el('p', { class: 'sub', text: 'Seguimiento con velas de 5m. Las métricas excluyen huecos, datos heredados sin evidencia y la primera vela si empezó antes de la señal. Una vela que toca stop y objetivo se marca ambigua y se calcula con stop primero. Las señales pueden solaparse; no es rentabilidad de una cartera.' }));
+  if (s.closed_total > s.closed) box.append(el('p', { class: 'sub', text: `Muestra: últimos ${s.closed} de ${s.closed_total} cierres. La tabla muestra hasta 200 seguimientos.` }));
+  if (s.metric_excluded) box.append(el('p', { class: 'warn', text: 'Cobertura insuficiente: ' + Object.entries(s.excluded_quality || {}).map(([k, v]) => `${quality(k)}: ${v}`).join(' · ') }));
+  if (s.expectancy_r_tp1 != null) box.append(el('p', { class: 'sub', text: `Resultado neto medio simulado con salida completa en TP1/stop/vencimiento: ${fmt(s.expectancy_r_tp1)}R · muestra ${s.net_sample_tp1}. No incluye funding ni liquidación.` }));
   if (!outcomes.length) { box.append(el('article', { class: 'empty', text: 'Aún no hay confirmaciones en seguimiento.' })); return; }
-  const t = el('table', {}, el('tr', {}, ...['Símbolo', 'Abierto', 'Entrada', 'Stop', 'Resultado', 'MFE', 'MAE', 'Score'].map((h, i) => el('th', { class: i > 1 && i !== 4 ? 'n' : '', scope: 'col', text: h }))));
+  const t = el('table', {}, el('tr', {}, ...['Símbolo', 'Abierto', 'Entrada', 'Stop', 'Resultado', 'MFE', 'MAE', 'Cobertura', 'Score'].map((h, i) => el('th', { class: i > 1 && i !== 4 ? 'n' : '', scope: 'col', text: h }))));
   for (const o of outcomes) t.append(el('tr', {}, el('td', { text: o.symbol }), el('td', { title: new Date(o.opened).toLocaleString('es'), text: ago(o.opened) }),
     el('td', { class: 'n', text: fmt(o.entry) }), el('td', { class: 'n', text: fmt(o.stop) }), el('td', { class: o.closed ? (o.tp_hit ? 'up' : 'down') : '', text: o.result || `En curso${o.tp_hit ? ' (TP' + o.tp_hit + ')' : ''}` }),
-    el('td', { class: 'n', text: Number(o.mfe_r).toFixed(2) + 'R' }), el('td', { class: 'n', text: Number(o.mae_r).toFixed(2) + 'R' }), el('td', { class: 'n', text: o.score ?? '' })));
+    el('td', { class: 'n', text: Number(o.mfe_r).toFixed(2) + 'R' }), el('td', { class: 'n', text: Number(o.mae_r).toFixed(2) + 'R' }), el('td', { text: quality(o.data_quality) + (o.ambiguous ? ' · orden intravela ambiguo' : '') }), el('td', { class: 'n', text: o.score ?? '' })));
   box.append(el('div', { class: 'scroll' }, t));
 }
 
@@ -223,27 +239,30 @@ function renderHealth() {
   const box = $('health'), banner = $('banner');
   const age = state.updated ? Math.round(Date.now() / 1000 - state.updated) : null;
   const paused = state.pause_until && state.pause_until * 1000 > Date.now();
-  const stale = !online || age === null || age > Math.max(180, 3 * (state.interval || 60));
+  const stale = !online || paused || state.partial || state.status !== 'Conectado' || age === null || age > Math.max(180, 3 * (state.interval || 60));
   document.body.classList.toggle('stale', stale && settings.view === 'radar');
+  for (const button of document.querySelectorAll('.copy-setup')) button.disabled = settings.view !== 'radar' || !usable({ observed: Number(button.dataset.observed) });
   let message = '';
   if (!online) message = 'Sin conexión con el radar local. ¿Sigue abierto el proceso? Datos no utilizables.';
   else if (paused) message = `API de Binance en pausa (${state.pause_reason || 'límite'}). Se reanuda en ${until(state.pause_until * 1000)}. No reinicie para evadirla.`;
   else if (state.status === 'Sin conexión') message = `Sin conexión con Binance${state.last_error ? ' (' + state.last_error + ')' : ''}. Reintentando…`;
+  else if (state.partial) message = 'Barrido parcial: se conservan los resultados completados; las entradas requieren un barrido completo y reciente.';
   else if (stale && age !== null) message = `Datos antiguos: último barrido hace ${age} s. No los use para decidir.`;
+  if (state.data_mode === 'simulated') message = 'DEMOSTRACIÓN · datos simulados, no cotizaciones actuales. ' + message;
   banner.hidden = !message;
   banner.textContent = message;
   banner.className = 'banner' + (online && paused ? ' info' : '');
   const rows = state.rows || [], confirmed = rows.filter(x => x.status === CONFIRMED).length;
-  document.title = (confirmed ? `(${confirmed}) ` : '') + 'PROTO RADAR 3.0';
+  document.title = (confirmed ? `(${confirmed}) ` : '') + 'PROTO RADAR 3.1';
   const ok = online && (state.status === 'Conectado');
   box.replaceChildren(
-    chip(online ? state.status || '…' : 'Desconectado', ok ? 'ok' : online && state.status === 'Parcial' ? 'warn' : 'bad'),
+    chip(online ? state.status || '…' : 'Desconectado', ok ? 'ok' : online && String(state.status).startsWith('Parcial') ? 'warn' : 'bad'),
     chip(age === null ? 'Sin barrido aún' : `Barrido hace ${age} s`, stale ? 'bad' : ''),
     chip(state.next_scan ? `Próximo en ${until(state.next_scan * 1000)}` : 'Próximo: N/D'),
-    chip(`Universo ${state.universe || 0} · analizados ${state.scanned || 0}`),
+    chip(`Universo ${state.universe || 0} · completados ${state.scanned || 0}/${state.selected ?? state.scanned ?? 0}`),
     chip(`Resultados ${rows.length} · confirmaciones ${confirmed}`, confirmed ? 'ok' : ''),
     chip(`BTC 24h ${pct(state.btc)}`, num(state.btc) !== null && state.btc >= 5 ? 'warn' : ''),
-    chip(`Peso API ${state.used_weight_1m ?? 'N/D'}`),
+    chip(`Peso API ${state.used_weight_1m ?? 'N/D'}${state.weight_estimated ? ' (estimado)' : ''}`),
     chip(`Errores ${state.errors ?? 0}`, state.errors ? 'warn' : ''),
     chip(`En seguimiento ${state.tracking ?? 0}`));
   if (state.last_error && state.errors) box.lastChild.before(chip('Último error: ' + state.last_error, 'warn'));
@@ -294,7 +313,8 @@ async function poll() {
         if (!r.ok) throw Error(String(r.status));
         state = await r.json();
         etag = r.headers.get('ETag');
-        announce(state.rows || []);
+        online = true;
+        if (!state.partial && state.status === 'Conectado' && !(state.pause_until * 1000 > Date.now())) announce((state.rows || []).filter(usable));
         if (settings.view === 'radar') render();
       }
       online = true; failures = 0;

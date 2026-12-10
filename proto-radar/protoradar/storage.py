@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import time
 from contextlib import contextmanager
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 OUTCOME_FIELDS = ('symbol', 'candle', 'entry', 'stop', 'risk', 'opened', 'last_candle',
                   'closed', 'result', 'tp_hit', 'mfe_r', 'mae_r', 'score')
 
@@ -30,6 +31,8 @@ class Store:
             db.execute('PRAGMA journal_mode=WAL')
             db.execute('PRAGMA synchronous=NORMAL')
             version = db.execute('PRAGMA user_version').fetchone()[0]
+            if version > SCHEMA_VERSION:
+                raise ValueError('Base de datos de una versión más reciente; no se modifica')
             db.execute('CREATE TABLE IF NOT EXISTS signals(symbol TEXT,candle INTEGER,status TEXT,payload TEXT,'
                        'PRIMARY KEY(symbol,candle,status))')
             db.execute('CREATE INDEX IF NOT EXISTS idx_signals_candle ON signals(candle DESC)')
@@ -52,7 +55,14 @@ class Store:
                            'tp_hit INTEGER DEFAULT 0,mfe_r REAL DEFAULT 0,mae_r REAL DEFAULT 0,score REAL,'
                            'PRIMARY KEY(symbol,candle))')
                 db.execute('CREATE INDEX IF NOT EXISTS idx_outcomes_open ON outcomes(closed)')
-                db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
+            # El esquema 3 conserva las columnas/indexes anteriores y añade la
+            # evidencia del seguimiento. No inventa cierres para registros v3.0.
+            columns = {r[1] for r in db.execute('PRAGMA table_info(outcomes)')}
+            if 'payload' not in columns:
+                db.execute('ALTER TABLE outcomes ADD COLUMN payload TEXT')
+            db.execute('CREATE INDEX IF NOT EXISTS idx_outcomes_opened ON outcomes(opened DESC)')
+            db.execute('CREATE INDEX IF NOT EXISTS idx_outcomes_pending ON outcomes(closed,opened,symbol,candle)')
+            db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
 
     # --- metadatos --------------------------------------------------------
     def get_meta(self, key, default=None):
@@ -95,37 +105,101 @@ class Store:
 
     # --- seguimiento ------------------------------------------------------
     def open_outcome(self, row):
+        from .tracker import new_outcome
+        o = new_outcome(row)
         with self.connect() as db:
-            db.execute('INSERT OR IGNORE INTO outcomes(symbol,candle,entry,stop,risk,opened,last_candle,score) '
-                       'VALUES(?,?,?,?,?,?,?,?)',
-                       (row['symbol'], row['candle'], row['live'], row['stop'], row['stop'] - row['live'],
-                        row['observed'], row['candle'], row['score']))
+            fields = ','.join(OUTCOME_FIELDS) + ',payload'
+            values = [o.get(field) for field in OUTCOME_FIELDS]
+            db.execute(f'INSERT OR IGNORE INTO outcomes({fields}) VALUES({",".join("?" for _ in range(len(values) + 1))})',
+                       (*values, json.dumps(o, allow_nan=False)))
+
+    @staticmethod
+    def _outcome(row):
+        base = dict(row)
+        payload = base.pop('payload', None)
+        try:
+            data = json.loads(payload) if payload else {}
+            if not isinstance(data, dict):
+                data = {}
+        except (ValueError, TypeError):
+            data = {}
+        data.update(base)  # las columnas consultables son la autoridad
+        if not payload or not data.get('outcome_version'):
+            data.update(outcome_version=1, metric_valid=False,
+                        data_quality='legacy_unverified', realized_r_tp1=None)
+        return data
 
     def outcomes(self, only_open=False, limit=500):
         sql = 'SELECT * FROM outcomes' + (' WHERE closed IS NULL' if only_open else '') + ' ORDER BY opened DESC LIMIT ?'
         with self.connect() as db:
-            return [dict(r) for r in db.execute(sql, (limit,))]
+            return [self._outcome(r) for r in db.execute(sql, (limit,))]
+
+    def count_open(self):
+        with self.connect() as db:
+            return db.execute('SELECT COUNT(*) FROM outcomes WHERE closed IS NULL').fetchone()[0]
+
+    def pending_batch(self, after=None, limit=500):
+        """Página estable de pendientes para el cursor de seguimiento, del más antiguo."""
+        sql = 'SELECT * FROM outcomes WHERE closed IS NULL'
+        args = []
+        if after is not None:
+            sql += ' AND (opened,symbol,candle) > (?,?,?)'
+            args.extend(after)
+        sql += ' ORDER BY opened,symbol,candle LIMIT ?'
+        with self.connect() as db:
+            return [self._outcome(r) for r in db.execute(sql, (*args, limit))]
 
     def update_outcome(self, o):
         with self.connect() as db:
-            db.execute('UPDATE outcomes SET last_candle=?,closed=?,result=?,tp_hit=?,mfe_r=?,mae_r=? '
+            db.execute('UPDATE outcomes SET last_candle=?,closed=?,result=?,tp_hit=?,mfe_r=?,mae_r=?,payload=? '
                        'WHERE symbol=? AND candle=?',
                        (o['last_candle'], o['closed'], o['result'], o['tp_hit'], o['mfe_r'], o['mae_r'],
-                        o['symbol'], o['candle']))
+                        json.dumps(o, allow_nan=False), o['symbol'], o['candle']))
 
     def stats(self):
-        """Resumen de resultados cerrados. Muestra pequeña: no es evidencia de rentabilidad."""
-        closed = [o for o in self.outcomes(limit=5000) if o['closed']]
+        """Separa observaciones descriptivas de rendimientos con trazabilidad.
+
+        Ni datos heredados, huecos ni barras que empiezan antes de la entrada
+        se convierten en éxitos/pérdidas medidos. Las señales pueden solaparse:
+        esto no es el rendimiento de una cartera ejecutable.
+        """
+        with self.connect() as db:
+            counts = db.execute('SELECT COUNT(*),SUM(closed IS NULL) FROM outcomes').fetchone()
+            rows = db.execute('SELECT * FROM outcomes WHERE closed IS NOT NULL ORDER BY opened DESC LIMIT 5000').fetchall()
+        closed = [self._outcome(row) for row in rows]
         n = len(closed)
-        out = dict(closed=n, open=len(self.outcomes(only_open=True)), results={}, tp1_rate=None,
-                   stop_first_rate=None, avg_mfe_r=None, avg_mae_r=None)
+        valid = [o for o in closed if o.get('metric_valid') is True]
+        excluded = {}
+        for o in closed:
+            if not o.get('metric_valid'):
+                reason = o.get('data_quality') or 'unknown'
+                excluded[reason] = excluded.get(reason, 0) + 1
+        out = dict(closed=n, open=int(counts[1] or 0), results={}, tp1_rate=None,
+                   stop_first_rate=None, avg_mfe_r=None, avg_mae_r=None,
+                   metric_eligible=len(valid), metric_excluded=n - len(valid),
+                   excluded_quality=excluded, ambiguous=sum(bool(o.get('ambiguous')) for o in closed),
+                   expectancy_r_tp1=None, net_sample_tp1=0, profit_factor_tp1=None,
+                   closed_total=int(counts[0] or 0) - int(counts[1] or 0), sample_limit=5000,
+                   policy='Salida completa en TP1 o stop; expiración al cierre documentado',
+                   note='Señales potencialmente solapadas; estadística descriptiva, sin ejecución real.')
         if n:
             for o in closed:
                 out['results'][o['result']] = out['results'].get(o['result'], 0) + 1
-            out['tp1_rate'] = round(100 * sum(o['tp_hit'] >= 1 for o in closed) / n, 1)
-            out['stop_first_rate'] = round(100 * sum(o['result'] == 'STOP' for o in closed) / n, 1)
-            out['avg_mfe_r'] = round(sum(o['mfe_r'] for o in closed) / n, 2)
-            out['avg_mae_r'] = round(sum(o['mae_r'] for o in closed) / n, 2)
+        if valid:
+            m = len(valid)
+            out['tp1_rate'] = round(100 * sum(o['tp_hit'] >= 1 for o in valid) / m, 1)
+            out['stop_first_rate'] = round(100 * sum(o['result'] == 'STOP' for o in valid) / m, 1)
+            out['avg_mfe_r'] = round(sum(o['mfe_r'] for o in valid) / m, 3)
+            out['avg_mae_r'] = round(sum(o['mae_r'] for o in valid) / m, 3)
+            returns = [o['realized_r_tp1'] for o in valid
+                       if isinstance(o.get('realized_r_tp1'), (int, float))
+                       and math.isfinite(o['realized_r_tp1'])]
+            if returns:
+                out['net_sample_tp1'] = len(returns)
+                out['expectancy_r_tp1'] = round(sum(returns) / len(returns), 4)
+                loss = -sum(x for x in returns if x < 0)
+                if loss:
+                    out['profit_factor_tp1'] = round(sum(x for x in returns if x > 0) / loss, 4)
         return out
 
     def optimize(self):

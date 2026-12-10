@@ -22,11 +22,11 @@ from protoradar.indicators import atr_wilder, ema, round_tick, rsi, rsi_series, 
 from protoradar.notify import Telegram, signal_message
 from protoradar.scanner import Scanner
 from protoradar.server import csv_cell, make_server
-from protoradar.storage import Store
+from protoradar.storage import SCHEMA_VERSION, Store
 from protoradar.tracker import advance, new_outcome
 
-from . import fake_binance
-from .scenarios import STEP, flat, klines, pump_breakdown, pump_watch
+from tests import fake_binance
+from tests.scenarios import STEP, flat, klines, pump_breakdown, pump_watch
 
 NOW = 1_800_000_000_000
 TICKER = {'priceChangePercent': '30', 'quoteVolume': '50000000'}
@@ -252,7 +252,7 @@ class StorageTests(TempStore):
         r = scenario()
         with self.store.connect() as db:
             self.assertEqual(db.execute('PRAGMA journal_mode').fetchone()[0], 'wal')
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], SCHEMA_VERSION)
         self.assertEqual(len(self.store.save_signals([r], 36500)), 1)
         self.assertEqual(len(self.store.save_signals([r], 36500)), 0)
         self.assertEqual(len(self.store.history()), 1)
@@ -288,10 +288,13 @@ class StorageTests(TempStore):
 
 class TrackerTests(TempStore):
     def outcome(self):
-        return new_outcome(dict(symbol='T', candle=NOW, live=100.0, stop=105.0, observed=NOW, score=80))
+        return new_outcome(dict(symbol='T', candle=NOW - 1, live=100.0, stop=105.0, observed=NOW,
+                                score=80, targets=[95.0, 90.0, 85.0], cost_pct=0.14, rr_target=2))
 
     def candle(self, i, high, low):
-        return [0, 0, high, low, 0, 0, NOW + i * STEP, 0]
+        start = NOW + (i - 1) * STEP
+        price = max(low, min(high, 100.0))
+        return [start, price, high, low, price, 1, start + STEP - 1, price]
 
     def test_stop_first_in_same_candle(self):
         o = advance(self.outcome(), [self.candle(1, 106, 80)], NOW + 10 * STEP)
@@ -309,14 +312,18 @@ class TrackerTests(TempStore):
         self.assertIsNone(o['closed'])
         again = advance(dict(o), [self.candle(1, 200, 1)], NOW + 2 * STEP)  # vela ya procesada: se ignora
         self.assertEqual(again, o)
-        o = advance(o, [], NOW + 25 * 3_600_000)
+        o = advance(o, [self.candle(i, 102, 97) for i in range(2, 13)], NOW + 3_600_000, track_hours=1)
         self.assertEqual(o['result'], 'EXPIRADA')
+        self.assertTrue(o['metric_valid'])
+        self.assertAlmostEqual(o['realized_r_tp1'], -0.028)
 
     def test_stats(self):
         row = scenario()
+        row['observed'] = row['candle'] + 1  # entrada exactamente al comienzo de una vela
         self.store.open_outcome(row)
         o = self.store.outcomes(only_open=True)[0]
-        advance(o, [[0, 0, row['stop'] * 0.99, row['live'] * 0.5, 0, 0, row['candle'] + STEP, 0]], row['candle'] + 3 * STEP)
+        advance(o, [[row['observed'], row['live'], row['stop'] * 0.99, row['live'] * 0.5,
+                     row['live'] * 0.6, 1, row['candle'] + STEP, 1]], row['candle'] + 3 * STEP)
         self.store.update_outcome(o)
         s = self.store.stats()
         self.assertEqual((s['closed'], s['open'], s['results'], s['tp1_rate']), (1, 0, {'TP3': 1}, 100.0))
@@ -326,7 +333,8 @@ class BacktestTests(unittest.TestCase):
     def test_backtest_finds_and_resolves_trade(self):
         closes, volumes = pump_breakdown()
         tail = [closes[-1] * (1 - 0.004 * i) for i in range(1, 60)]  # sigue cayendo
-        k = klines(closes + tail, NOW, volumes + [150_000.0] * len(tail))
+        # El cambio de 24h requiere 289 cierres, más que las 209 velas del fixture v3.0.
+        k = klines([1.0] * 150 + closes + tail, NOW, [100_000.0] * 150 + volumes + [150_000.0] * len(tail))
         out = run_backtest(k, CFG)
         self.assertGreaterEqual(out['trades'], 1)
         self.assertIn('TP3', out['results'])
@@ -396,8 +404,9 @@ class EndToEndTests(TempStore):
         self.scanner.scan_once()
         self.assertEqual(len(self.sent), 1)  # sin avisos duplicados
         state = self.scanner.snapshot()
-        self.assertEqual((state['status'], state['universe'], state['tracking'], state['used_weight_1m']),
-                         ('Conectado', 6, 1, 42))
+        self.assertEqual((state['status'], state['universe'], state['tracking']), ('Conectado', 6, 1))
+        # El fake repite 42; las cabeceras no fiables bookTicker/v2 ahora se estiman.
+        self.assertGreaterEqual(state['used_weight_1m'], 42)
         self.assertEqual(len(self.store.outcomes(only_open=True)), 1)
 
     def test_http_api(self):

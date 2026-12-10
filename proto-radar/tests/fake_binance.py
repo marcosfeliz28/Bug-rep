@@ -32,6 +32,7 @@ def payload(path, q, now):
                                  filters=[dict(filterType='PRICE_FILTER', tickSize='0.0001')]) for k, v in SYMBOLS.items()]}
     if path == '/fapi/v1/ticker/24hr':
         return [dict(symbol=k, priceChangePercent=str(v[1]), quoteVolume='50000000', closeTime=now,
+                     highPrice=str(max(v[0]()[0]) * 1.001), lowPrice=str(min(v[0]()[0]) * 0.999),
                      lastPrice=str(v[0]()[0][-1])) for k, v in SYMBOLS.items()]
     if path == '/fapi/v1/premiumIndex':
         return [dict(symbol=k, lastFundingRate=str(v[2] / 100), markPrice=str(v[0]()[0][-1]),
@@ -48,7 +49,7 @@ def payload(path, q, now):
         return [dict(buySellRatio=str(SYMBOLS[s][4]))] * 3
     if path == '/fapi/v1/ticker/bookTicker':
         return dict(bidPrice=str(closes[-1] * 0.9989), askPrice=str(closes[-1] * 0.9991))
-    if path == '/fapi/v1/ticker/price':
+    if path in ('/fapi/v1/ticker/price', '/fapi/v2/ticker/price'):
         return dict(price=str(closes[-1] * 0.999))
     return None
 
