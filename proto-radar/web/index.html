@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Radar experimental de solo lectura para futuros USDⓈ-M de Binance.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b1019">
+<meta name="robots" content="noindex">
+<title>PROTO RADAR 3.0</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#rows">Saltar a los resultados</a>
+<header class="top">
+  <div>
+    <h1><span aria-hidden="true">◉</span> PROTO SHORT RADAR <small>3.0</small></h1>
+    <p class="sub">Binance USDⓈ-M · solo lectura · experimental</p>
+  </div>
+  <div class="actions">
+    <button id="sound" type="button" aria-pressed="false" title="Sonido al aparecer una confirmación">Sonido: no</button>
+    <button id="notify" type="button" aria-pressed="false" title="Notificación del navegador al aparecer una confirmación">Avisos: no</button>
+    <button id="theme" type="button" title="Cambiar entre tema oscuro y claro">Tema</button>
+    <button id="helpBtn" type="button" title="Ayuda y atajos (?)">Ayuda</button>
+  </div>
+</header>
+
+<div id="banner" class="banner" role="alert" hidden></div>
+<section id="health" class="chips" aria-live="polite" aria-label="Estado del radar"></section>
+
+<nav class="tabs" role="tablist" aria-label="Vistas">
+  <button role="tab" type="button" data-view="radar" aria-selected="true">Radar</button>
+  <button role="tab" type="button" data-view="history" aria-selected="false">Historial</button>
+  <button role="tab" type="button" data-view="tracking" aria-selected="false">Seguimiento</button>
+</nav>
+
+<div class="toolbar" role="search" id="toolbar">
+  <label>Buscar <input id="q" type="search" placeholder="BTC, SOL…" autocomplete="off" spellcheck="false" maxlength="20"></label>
+  <label>Estado
+    <select id="mode">
+      <option value="">Todos</option>
+      <option value="CONFIRMACION TECNICA">Confirmación técnica</option>
+      <option value="VIGILANCIA">Vigilancia</option>
+      <option value="BLOQUEADA">Bloqueada</option>
+    </select>
+  </label>
+  <label>Ordenar
+    <select id="sort">
+      <option value="score">Score</option>
+      <option value="candle">Más reciente</option>
+      <option value="day">Cambio 24h</option>
+      <option value="funding">Funding</option>
+      <option value="oi">OI</option>
+      <option value="rvol">Volumen relativo</option>
+      <option value="riskpct">Riesgo</option>
+      <option value="symbol">Símbolo</option>
+    </select>
+  </label>
+  <button id="dir" type="button" title="Invertir el orden">↓ Desc</button>
+  <label>Score mínimo <output id="minScoreOut" for="minScore">0</output>
+    <input id="minScore" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <label class="check"><input id="favOnly" type="checkbox"> Solo favoritos</label>
+  <label title="Pérdida máxima aceptada si salta el stop">Riesgo USD <input id="risk" type="number" min="0" step="1" inputmode="decimal" placeholder="p. ej. 20"></label>
+  <label title="Para estimar margen y liquidación aproximada">Apalancamiento <input id="lev" type="number" min="1" max="125" step="1" inputmode="numeric" placeholder="p. ej. 5"></label>
+  <a id="csv" class="btn" href="/api/history.csv" download hidden>Exportar CSV</a>
+  <button id="reload" type="button" hidden>Actualizar</button>
+</div>
+
+<section id="stats" class="stats" aria-label="Estadísticas de seguimiento" hidden></section>
+<main id="rows" tabindex="-1"></main>
+<button id="more" type="button" class="more" hidden>Cargar más</button>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">Cómo leer el radar</h2>
+  <ul>
+    <li><b>Confirmación técnica</b>: ruptura del soporte de 1h con volumen, MACD perdiendo impulso y score suficiente, sin bloqueos.</li>
+    <li><b>Vigilancia</b>: hubo pump y no hay bloqueos, pero falta la ruptura.</li>
+    <li><b>Bloqueada</b>: alguna condición invalida la idea (funding extremo, spread, stop lejano, datos incompletos…).</li>
+    <li><b>Score</b>: suma de señales, no una probabilidad. Abra «Desglose del score» para ver cada punto.</li>
+    <li><b>R:R neto</b>: recompensa/riesgo descontando comisiones y deslizamiento estimados.</li>
+    <li><b>Seguimiento</b>: qué hizo el precio tras cada confirmación (MFE/MAE en múltiplos del riesgo).</li>
+    <li><b>Liquidación aprox.</b>: estimación simple con margen de mantenimiento del 0,5 %; el valor real depende del tramo de Binance.</li>
+  </ul>
+  <h3>Atajos</h3>
+  <p><kbd>/</kbd> buscar · <kbd>r</kbd> radar · <kbd>h</kbd> historial · <kbd>t</kbd> seguimiento · <kbd>?</kbd> ayuda · <kbd>Esc</kbd> cerrar</p>
+  <p class="warn">Herramienta experimental sin validación de rentabilidad. No ejecuta órdenes ni es asesoramiento financiero.</p>
+  <button id="helpClose" type="button">Cerrar</button>
+</dialog>
+
+<footer>
+  <p>Objetivos y stops hipotéticos. Umbrales no calibrados. No use dinero real basándose únicamente en este software.</p>
+  <p id="foot" class="sub"></p>
+</footer>
+<noscript><p class="banner">Este panel necesita JavaScript.</p></noscript>
+<script src="/app.js" defer></script>
+</body>
+</html>
