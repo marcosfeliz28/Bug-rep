@@ -1,5 +1,5 @@
 <!-- Copia del CLAUDE.md de la PC de Marcos (20 dic 2026), para las sesiones en la nube. -->
-> **Nota para la nube:** esto es lo mismo que Claude lee en la PC de Marcos. Hay dos diferencias. Nemotron (`ask.ps1`) y Gemini CLI solo existen en la PC; aquí no se pueden usar. Playwright CLI se instala solo al empezar la sesión (gancho en `.claude/settings.json`) y se usa con Chromium: `playwright-cli open <url>`. Taste Skill viene sin su carpeta `assets` (pesaba 111 MB), así que sus scripts pueden fallar; la guía de SKILL.md sí sirve.
+> **Nota para la nube:** esto es lo mismo que Claude lee en la PC de Marcos. Diferencias: Gemini CLI y `ask.ps1` solo existen en la PC. En la nube, Nemotron se usa con `.claude/nemotron.sh "prompt" [archivo]` (la clave la pone el entorno, en Network secrets; nunca va en el repo). Codex (OpenAI) se instala solo: `codex review --uncommitted` revisa sin cambiar nada; si no hay sesión iniciada, `codex login --device-auth` y Marcos aprueba el código. Playwright CLI se instala solo al empezar la sesión (gancho en `.claude/settings.json`) y se usa con Chromium: `playwright-cli open <url>`. Taste Skill viene sin su carpeta `assets` (pesaba 111 MB), así que sus scripts pueden fallar; la guía de SKILL.md sí sirve.
 
 # graphify
 - **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
